@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title description">
+  <title id="title">Zzzap app icon</title>
+  <desc id="description">A cheerful orange coffee mug with wide eyes, a smile, and rising steam on a sunny yellow background.</desc>
+  <defs>
+    <linearGradient id="sunrise" x1="180" y1="120" x2="844" y2="904" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFE48A"/>
+      <stop offset="1" stop-color="#FFB84D"/>
+    </linearGradient>
+    <linearGradient id="mug" x1="326" y1="350" x2="663" y2="741" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF8061"/>
+      <stop offset="1" stop-color="#E9533F"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="34" stdDeviation="30" flood-color="#3A2633" flood-opacity="0.25"/>
+    </filter>
+    <clipPath id="tile">
+      <rect x="64" y="64" width="896" height="896" rx="208"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#tile)">
+    <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#sunrise)"/>
+    <circle cx="512" cy="520" r="338" fill="#FFF8E7" opacity="0.22"/>
+    <path d="M64 790C268 712 414 890 612 813C755 758 849 724 960 775V960H64Z" fill="#59C3A5" opacity="0.72"/>
+
+    <g fill="#FFF8E7">
+      <path d="M242 274l13 31 31 13-31 13-13 31-13-31-31-13 31-13Z"/>
+      <path d="M789 301l10 24 24 10-24 10-10 24-10-24-24-10 24-10Z"/>
+      <path d="M808 588l8 19 19 8-19 8-8 19-8-19-19-8 19-8Z" opacity="0.8"/>
+    </g>
+
+    <g fill="none" stroke="#3A2633" stroke-linecap="round" stroke-width="34">
+      <path d="M397 319c-47-47 47-70 0-119"/>
+      <path d="M512 303c-48-48 48-73 0-124"/>
+      <path d="M627 319c-47-47 47-70 0-119"/>
+    </g>
+
+    <g filter="url(#shadow)">
+      <ellipse cx="505" cy="774" rx="270" ry="62" fill="#FFF8E7"/>
+      <ellipse cx="505" cy="770" rx="210" ry="31" fill="#3A2633" opacity="0.15"/>
+
+      <path d="M694 429h50c98 0 148 67 130 148-16 73-77 116-170 104" fill="none" stroke="#3A2633" stroke-linecap="round" stroke-width="82"/>
+      <path d="M698 431h43c70 0 101 48 90 98-11 48-52 77-128 68" fill="none" stroke="#FF8061" stroke-linecap="round" stroke-width="38"/>
+
+      <path d="M282 397h426v202c0 112-72 178-194 178h-38c-122 0-194-66-194-178Z" fill="url(#mug)" stroke="#3A2633" stroke-linejoin="round" stroke-width="34"/>
+      <ellipse cx="495" cy="397" rx="213" ry="63" fill="#FFF8E7" stroke="#3A2633" stroke-width="34"/>
+      <ellipse cx="495" cy="403" rx="166" ry="34" fill="#3A2633"/>
+      <path d="M344 463v115c0 89 39 127 117 140" fill="none" stroke="#FFAA8F" stroke-linecap="round" stroke-width="24" opacity="0.7"/>
+
+      <g fill="#3A2633">
+        <ellipse cx="427" cy="542" rx="27" ry="35"/>
+        <ellipse cx="574" cy="542" rx="27" ry="35"/>
+      </g>
+      <g fill="#FFF8E7">
+        <circle cx="437" cy="531" r="8"/>
+        <circle cx="584" cy="531" r="8"/>
+      </g>
+      <g fill="#FFB09A" opacity="0.9">
+        <ellipse cx="365" cy="602" rx="31" ry="18"/>
+        <ellipse cx="637" cy="602" rx="31" ry="18"/>
+      </g>
+      <path d="M436 606c17 29 42 43 72 43s55-14 72-43" fill="none" stroke="#3A2633" stroke-linecap="round" stroke-width="22"/>
+    </g>
+  </g>
+</svg>

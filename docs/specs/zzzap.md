@@ -1,0 +1,266 @@
+# Spec: Zzzap
+
+Status: Approved
+
+## Objective
+
+Zzzap is a native macOS menu-bar utility for people who need a Mac to continue working while they step away.
+It provides one explicit choice: prevent idle computer sleep for the current app session, or allow macOS to manage sleep normally.
+It does not prevent display sleep, screen locking, lid-close sleep, explicit user-requested sleep, or protective system sleep caused by low battery or thermal conditions.
+
+The v1 product is named **Zzzap**, uses the bundle identifier `com.jmanuelrosa.Zzzap`, supports macOS 13 and later, and ships as a universal Apple Silicon and Intel application through Triage-style direct distribution: an ad-hoc-signed ZIP with no App Store submission or notarization.
+
+### User experience
+
+- The application runs only as a menu-bar accessory, with no Dock icon or application window.
+- Every launch begins inactive, regardless of the previous session.
+- The status item visibly distinguishes inactive, active, and failure states without relying on color alone.
+- Opening the menu shows a concise explanation that computer sleep is affected while display sleep and locking remain unchanged.
+- When inactive, the primary command is **Keep Mac Awake**.
+- When active, the primary command is **Allow Mac to Sleep**.
+- The only other command is **Quit Zzzap**.
+- Enabling creates one idle-system-sleep assertion.
+- Disabling releases that assertion immediately.
+- Quitting, logging out, process termination, or restarting releases the assertion and restores normal idle sleep behavior.
+- If assertion creation fails, the application remains inactive, shows an activation-failure status, and reports the failure inside the menu without presenting a window or claiming that the Mac is being kept awake.
+- If assertion release fails, the application retains the assertion identifier, remains logically active, shows a release-failure status, and offers retry or quit rather than claiming that normal sleep has resumed.
+
+### Performance promise
+
+Zzzap adds negligible overhead beyond the unavoidable energy cost of preventing idle system sleep.
+The application is event-driven and performs no polling, repeating timer work, networking, analytics, persistence, or unrelated background activity.
+
+## Tech Stack
+
+- Xcode 26.4.1 development baseline
+- Swift 6 language mode
+- macOS 13.0 minimum deployment target
+- AppKit for application lifecycle, status item, menu, and accessibility
+- IOKit power management through `IOPMAssertionCreateWithName`, `kIOPMAssertPreventUserIdleSystemSleep`, and `IOPMAssertionRelease`
+- Swift Testing for unit tests, with the test bundle targeting macOS 14 or later because Xcode 26's bundled Testing framework requires it
+- Debug and Release builds use Triage-style ad-hoc signing with App Sandbox and hardened runtime disabled
+- Direct distribution uses a universal ZIP and requires no Apple Developer identity or notarization credential
+- No third-party packages or runtime services
+
+The deprecated `kIOPMAssertionTypeNoIdleSleep` alias must not be used.
+The application must hold at most one power assertion and must update visible state only after assertion acquisition or release succeeds.
+
+## Commands
+
+Open the project:
+
+```bash
+open Zzzap.xcodeproj
+```
+
+Format source and tests:
+
+```bash
+xcrun swift-format format --in-place --recursive Zzzap ZzzapTests
+```
+
+Lint source and tests:
+
+```bash
+xcrun swift-format lint --strict --recursive Zzzap ZzzapTests
+```
+
+Build the debug application:
+
+```bash
+xcodebuild -project Zzzap.xcodeproj -scheme "Zzzap" -configuration Debug -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData build
+```
+
+Run the test suite:
+
+```bash
+xcodebuild -project Zzzap.xcodeproj -scheme "Zzzap" -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData test
+```
+
+Build the universal ad-hoc-signed application and direct-download archive:
+
+```bash
+./Scripts/build.sh
+```
+
+The script runs the equivalent Release build with explicit universal architectures:
+
+```bash
+xcodebuild -project Zzzap.xcodeproj -scheme "Zzzap" -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build/ReleaseDerivedData ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- build
+```
+
+Verify the package:
+
+```bash
+lipo -archs "build/release/Zzzap.app/Contents/MacOS/Zzzap"
+codesign --verify --deep --strict --verbose=4 "build/release/Zzzap.app"
+ditto -x -k build/Zzzap.zip build/package-check
+```
+
+## Project Structure
+
+```text
+Zzzap.xcodeproj/                    Xcode project and shared scheme
+Artwork/
+  ZzzapIcon.svg                    Editable original application-icon source
+  README.md                              System-tool icon generation instructions
+Zzzap/
+  AppDelegate.swift                      Application lifecycle and dependency composition
+  MenuBarController.swift                Status item, menu rendering, commands, and accessibility
+  WakeController.swift                   Session state transitions and UI-facing outcomes
+  IdleSleepAssertion.swift               Direct IOKit assertion ownership and release
+  Resources/
+    Zzzap.icns                     Packaged application icon
+    Info.plist                            Accessory-app and bundle configuration
+ZzzapTests/
+  WakeControllerTests.swift              State transition and failure behavior
+  MenuPresentationTests.swift            Menu labels and state presentation
+Scripts/
+  build.sh                               Universal build, ad-hoc signing, and ZIP packaging
+README.md                                Build, install, and Gatekeeper guidance
+docs/
+  ideas/zzzap.md                  Approved product idea
+  specs/zzzap.md                  Product and engineering specification
+tasks/                                   Implementation plan and task list, created after spec approval
+```
+
+The project uses a programmatic AppKit lifecycle and contains no storyboard or SwiftUI scene.
+`LSUIElement` is enabled so the process has no Dock icon.
+
+## Code Style
+
+Use swift-format defaults, including two-space indentation, one primary type per source file, and explicit access control.
+Types use `UpperCamelCase`; methods, properties, and enum cases use `lowerCamelCase`.
+Prefer `final` concrete classes, small protocols only at test boundaries, and value types for presentation state.
+AppKit interaction stays on the main actor.
+IOKit return codes become narrow Swift errors at the framework boundary.
+Do not force unwrap, suppress errors, or mirror assertion state separately from the owning object.
+
+```swift
+protocol IdleSleepAsserting: AnyObject {
+  var isActive: Bool { get }
+  func acquire() throws
+  func release() throws
+}
+
+@MainActor
+final class WakeController {
+  private(set) var state: WakeState = .inactive
+  private let assertion: IdleSleepAsserting
+
+  init(assertion: IdleSleepAsserting) {
+    self.assertion = assertion
+  }
+}
+```
+
+The IOKit implementation releases its assertion explicitly and in `deinit` as a final lifecycle safeguard.
+Application termination also requests release before the process exits.
+
+## Testing Strategy
+
+### Unit tests
+
+Use Swift Testing in `ZzzapTests` with isolated fakes and no real power assertions.
+Tests run in parallel and must not depend on ordering, sleeps, shared mutable state, files, or the network.
+
+Required unit behaviors:
+
+- Initial state is inactive.
+- Enabling acquires exactly one assertion before publishing active state.
+- Disabling releases the active assertion before publishing inactive state.
+- Repeated enable requests do not create duplicate assertions.
+- Repeated disable requests are harmless and do not release twice.
+- Acquisition failure leaves the controller inactive and produces the activation-failure presentation.
+- A successful retry after activation failure becomes active.
+- Release failure retains the assertion identifier, remains logically active, and produces the release-failure presentation.
+- A successful retry after release failure becomes inactive.
+- Shutdown releases an active assertion.
+- Every state maps to the required menu title, status-item accessibility label, tooltip, and icon semantic.
+
+Use `#expect` by default and `#require` only when later assertions depend on a prerequisite.
+Import `Testing` only in the test target.
+
+### System integration checks
+
+Run these checks against both the Debug build and the packaged Release build before distribution because they cross the process-to-power-management boundary:
+
+- With Zzzap inactive, `pmset -g assertions` contains no assertion owned by Zzzap.
+- After selecting **Keep Mac Awake**, `pmset -g assertions` reports one `PreventUserIdleSystemSleep` assertion owned by Zzzap.
+- After selecting **Allow Mac to Sleep**, the assertion disappears immediately.
+- After enabling and quitting, the assertion disappears immediately.
+- Repeated enable and disable cycles never leave more than one assertion or leak an assertion after disable.
+- Display idle behavior and screen locking remain controlled by macOS settings while Zzzap is active.
+- Closing the lid and choosing Sleep from the Apple menu remain effective while Zzzap is active.
+
+### Performance checks
+
+- A Time Profiler trace while inactive shows no repeating application work after startup settles.
+- A Time Profiler trace while active shows no repeating application work after assertion acquisition.
+- Toggling repeatedly does not produce sustained CPU activity.
+- Resident memory returns to a stable range after repeated toggles and does not grow over an extended idle session.
+- The process opens no network connections and performs no recurring file writes.
+
+### Release checks
+
+- The archive contains both `arm64` and `x86_64` executable slices.
+- The application icon is present in the packaged bundle.
+- `codesign` validates the ad-hoc signature.
+- Installation documentation explains that an unnotarized direct download may require right-click Open or quarantine removal on first launch.
+- VoiceOver announces the application name, current state, and primary command.
+- The application exposes no Dock icon or main window.
+
+## Boundaries
+
+### Always
+
+- Start every app session inactive.
+- Use only `kIOPMAssertPreventUserIdleSystemSleep` for the keep-awake behavior.
+- Hold at most one assertion and release it on disable and termination.
+- Keep display sleep, screen locking, lid-close sleep, explicit sleep, and protective system sleep unchanged.
+- Keep the status item, command title, tooltip, and accessibility labels synchronized with the actual assertion state.
+- Remain truthful on failure, never display active state before successful assertion creation, and never display inactive state before successful assertion release.
+- Keep all AppKit UI work on the main actor.
+- Keep Debug and Release builds ad-hoc signed, unsandboxed, and outside the hardened runtime for the approved Triage-style distribution model.
+- Disclose the expected first-launch Gatekeeper friction in installation documentation.
+- Run format, lint, build, tests, system checks, and release validation before distribution.
+
+### Ask first
+
+- Add any dependency, entitlement, permission, network access, persistence, analytics, updater, launch-at-login behavior, or additional UI surface.
+- Change the minimum macOS version, supported architectures, bundle identifier, signing model, or distribution channel.
+- Add timers, schedules, automation rules, keyboard shortcuts, battery rules, or state restoration.
+- Change the assertion type or prevent display sleep, screen locking, lid-close sleep, or explicit user-requested sleep.
+- Change the public product name or introduce brand assets beyond the required app and status icons.
+- Add or modify CI configuration.
+
+### Never
+
+- Simulate keyboard or pointer activity to keep the Mac awake.
+- Spawn or supervise `caffeinate` instead of owning the native assertion.
+- Use deprecated or private power-management APIs.
+- Poll system state to maintain the assertion.
+- Claim that Zzzap prevents every form of sleep.
+- Store or transmit user activity, power state, device identifiers, or usage data.
+- Introduce or commit signing certificates, notarization credentials, keychain material, or other secrets.
+- Remove or weaken a failing test to make verification pass.
+
+## Success Criteria
+
+- Launching Zzzap creates one menu-bar status item, no Dock icon, and no application window.
+- Every launch begins inactive and permits normal macOS idle sleep.
+- Selecting **Keep Mac Awake** creates exactly one named `PreventUserIdleSystemSleep` assertion and changes all visible and accessible state to active only after success.
+- While active, idle computer sleep is prevented while display sleep and screen locking remain unchanged.
+- Selecting **Allow Mac to Sleep** releases the assertion immediately and restores inactive presentation.
+- Quitting or terminating the process releases any active assertion without persistence into the next launch.
+- Assertion failure remains visibly inactive, exposes a menu-level error, and allows retry.
+- Unit tests cover all state transitions, duplicate-operation protection, failure, retry, shutdown, and presentation mapping.
+- Manual integration checks confirm assertion creation and release through `pmset -g assertions`.
+- Performance traces show no polling, repeating timers, recurring application work, network activity, recurring file writes, or sustained CPU use in either state.
+- The release is a universal ad-hoc-signed application with bundle identifier `com.jmanuelrosa.Zzzap`, packaged in `build/Zzzap.zip`.
+- Build and install documentation clearly explains the expected Gatekeeper behavior for an unnotarized direct download.
+
+## Open Questions
+
+- Will the source repository be public at v1 release?
+- Has the **Zzzap** name been checked for trademark and distribution conflicts?
