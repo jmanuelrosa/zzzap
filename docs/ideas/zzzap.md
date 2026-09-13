@@ -8,11 +8,11 @@ How might we give any Mac user one obvious, trustworthy control that prevents co
 
 Build a native menu-bar utility with one explicit state-changing command: **Keep Mac Awake** when inactive and **Allow Mac to Sleep** when active.
 The menu-bar icon must make the current state immediately recognizable.
-The only secondary command is **Quit**.
+The secondary commands are **Open at Login** and **Quit Zzzap**.
 
 Active mode lasts only for the current app session.
 Quitting the app, logging out, or restarting the Mac restores normal sleep behavior.
-This favors safety and predictability over persistence.
+The optional login launch starts inactive, preserving the safety and predictability of session-only wake state.
 
 The app should make a narrow performance promise: it adds negligible overhead beyond the unavoidable energy cost of keeping the computer awake.
 It performs no polling, networking, analytics, or unrelated background work.
@@ -34,6 +34,7 @@ It performs no polling, networking, analytics, or unrelated background work.
 - Prevent computer idle sleep only
 - Preserve normal display sleep and screen locking
 - Reset to normal sleep when the app session ends
+- Optional system-managed launch at login
 - Accessible labels and keyboard-operable menu commands
 - Universal ad-hoc-signed ZIP for direct download, following Triage's distribution model
 
@@ -44,7 +45,7 @@ It performs no polling, networking, analytics, or unrelated background work.
 - **State restoration after restart** - session-only behavior is safer and was deliberately chosen.
 - **Preventing display sleep or locking** - this is outside the product's single job.
 - **Battery thresholds** - automatic overrides would make the enabled state unreliable.
-- **Preferences window** - there are no preferences in the MVP.
+- **Preferences window** - the single **Open at Login** setting belongs in the status menu.
 - **Statistics, notifications, analytics, or accounts** - none help perform the core job.
 - **Automatic updates** - defer until distribution volume justifies the additional machinery.
 - **Mac App Store release** - direct distribution is the first target.

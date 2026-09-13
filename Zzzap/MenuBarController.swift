@@ -3,12 +3,16 @@ import AppKit
 @MainActor
 final class MenuBarController: NSObject {
   private let wakeController: WakeController
+  private let loginItemController: LoginItemController
   private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+  private let statusMenu = NSMenu()
   private let informationItem = NSMenuItem()
   private let primaryItem = NSMenuItem()
+  private let openAtLoginItem = NSMenuItem()
 
-  init(wakeController: WakeController) {
+  init(wakeController: WakeController, loginItemController: LoginItemController) {
     self.wakeController = wakeController
+    self.loginItemController = loginItemController
     super.init()
     configureMenu()
     render()
@@ -20,6 +24,9 @@ final class MenuBarController: NSObject {
     primaryItem.target = self
     primaryItem.action = #selector(performPrimaryAction)
 
+    openAtLoginItem.target = self
+    openAtLoginItem.action = #selector(toggleOpenAtLogin)
+
     let quitItem = NSMenuItem(
       title: "Quit Zzzap",
       action: #selector(quit),
@@ -27,14 +34,20 @@ final class MenuBarController: NSObject {
     )
     quitItem.target = self
 
-    let menu = NSMenu()
-    menu.autoenablesItems = false
-    menu.addItem(informationItem)
-    menu.addItem(.separator())
-    menu.addItem(primaryItem)
-    menu.addItem(.separator())
-    menu.addItem(quitItem)
-    statusItem.menu = menu
+    statusMenu.autoenablesItems = false
+    statusMenu.addItem(informationItem)
+    statusMenu.addItem(.separator())
+    statusMenu.addItem(primaryItem)
+    statusMenu.addItem(.separator())
+    statusMenu.addItem(openAtLoginItem)
+    statusMenu.addItem(.separator())
+    statusMenu.addItem(quitItem)
+
+    if let button = statusItem.button {
+      button.target = self
+      button.action = #selector(handleStatusItemClick)
+      button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    }
   }
 
   private func render() {
@@ -59,6 +72,25 @@ final class MenuBarController: NSObject {
     primaryItem.title = presentation.primaryTitle
     primaryItem.state = .off
     primaryItem.setAccessibilityLabel(presentation.primaryAccessibilityLabel)
+
+    loginItemController.refresh()
+    let loginItemPresentation = loginItemController.presentation
+    openAtLoginItem.title = loginItemPresentation.title
+    openAtLoginItem.state = loginItemPresentation.isChecked ? .on : .off
+    openAtLoginItem.isEnabled = loginItemPresentation.isEnabled
+    openAtLoginItem.setAccessibilityLabel(loginItemPresentation.accessibilityLabel)
+  }
+
+  @objc private func handleStatusItemClick() {
+    guard NSApplication.shared.currentEvent?.type == .rightMouseUp else {
+      performPrimaryAction()
+      return
+    }
+
+    render()
+    statusItem.menu = statusMenu
+    statusItem.button?.performClick(nil)
+    statusItem.menu = nil
   }
 
   @objc private func performPrimaryAction() {
@@ -69,6 +101,15 @@ final class MenuBarController: NSObject {
       wakeController.disable()
     case .activationFailure, .releaseFailure:
       wakeController.retry()
+    }
+    render()
+  }
+
+  @objc private func toggleOpenAtLogin() {
+    do {
+      try loginItemController.toggle()
+    } catch {
+      NSSound.beep()
     }
     render()
   }

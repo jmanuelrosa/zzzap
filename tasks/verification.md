@@ -1,14 +1,14 @@
 # Verification: Zzzap v1
 
-Status: Passed with accepted limitations
+Status: Build passed; updated test execution and login-item verification pending
 
 ## Artifact
 
 - Application: `build/release/Zzzap.app`
 - Archive: `build/Zzzap.zip`
-- Archive size: 950,739 bytes
-- SHA-256: `a535718c0ce939661efd60daaad41a365a445310ef4d1d33eabd8483f0846d25`
-- Application disk size: 1,343,488 bytes
+- Archive size: 965,045 bytes
+- SHA-256: `c194f746a7bfa0ca06a9baf25ba4500a4e3e8dca6f13b4bb782b61a0c7f4f712`
+- Application disk size: 1,392,640 bytes
 - Architectures: `x86_64 arm64`
 - Bundle identifier: `com.jmanuelrosa.Zzzap`
 - Minimum macOS: 13.0
@@ -24,8 +24,8 @@ Status: Passed with accepted limitations
 |---|---|---|
 | Swift formatting | Passed | `xcrun swift-format format --in-place --recursive Zzzap ZzzapTests` |
 | Strict Swift lint | Passed | `xcrun swift-format lint --strict --recursive Zzzap ZzzapTests` |
-| Test compilation | Passed | `xcodebuild ... build-for-testing` ended with `TEST BUILD SUCCEEDED` |
-| Test execution | Passed | User ran the documented `xcodebuild ... test` command outside Pi and reported `TEST SUCCEEDED` |
+| Test compilation | Passed | `xcodebuild ... build-for-testing` ended with `TEST BUILD SUCCEEDED`, including the new login-item tests |
+| Test execution | Pending | Pi's sandbox prevented communication with `com.apple.testmanagerd.control`; run the documented `xcodebuild ... test` command outside Pi |
 | Static analysis | Passed | Release `xcodebuild analyze` ended with `ANALYZE SUCCEEDED` |
 | Release build | Passed | `./Scripts/build.sh` ended with `BUILD SUCCEEDED` on repeated runs |
 | Universal binary | Passed | `lipo -archs` reported `x86_64 arm64` |
@@ -33,7 +33,7 @@ Status: Passed with accepted limitations
 | App icon | Passed | Packaged Info.plist names `Zzzap`; `Contents/Resources/Zzzap.icns` exists |
 | ZIP integrity | Passed | ZIP expands to one expected application bundle with no `__MACOSX` or AppleDouble metadata |
 | Secret scan | Passed | No credential patterns found in product files |
-| Source activity scan | Passed | No timer, polling, network, persistence, or file-write APIs found in app source |
+| Source activity scan | Passed | No timer, polling, network, or app-managed file-write APIs found; login registration uses macOS Service Management |
 
 The App Intents metadata extractor reports that no App Intents dependency exists.
 This is an expected Xcode tool warning and does not indicate an application warning.
@@ -48,6 +48,8 @@ This is an expected Xcode tool warning and does not indicate an application warn
 - Abrupt process termination removes the process-owned assertion.
 - Repeated enable and disable operations do not duplicate or leak assertions.
 - Acquisition and release failures remain truthful and retryable in unit tests.
+- Login-item action and presentation tests compile for disabled, enabled, approval-required, unavailable, and operation-failure states.
+- Manual registration, removal, approval-required, and launch-at-login checks are pending.
 - The selected assertion type leaves display sleep, screen locking, explicit Sleep, lid-close sleep, low-battery sleep, and thermal protection under macOS control.
 - The packaged Release build was launched and its active assertion was confirmed from the user's Terminal.
 
@@ -59,6 +61,7 @@ This is an expected Xcode tool warning and does not indicate an application warn
 - The user completed the keyboard and VoiceOver walkthrough and confirmed both state announcements.
 - Status meaning uses symbol shape, explicit text, tooltip, and accessibility labels rather than color.
 - Menus use native AppKit focus, keyboard, appearance, and contrast behavior.
+- The **Open at Login** item exposes checked, unchecked, approval-required, unavailable, and retry labels.
 - State changes are immediate and contain no custom animation.
 
 ## Performance verification
@@ -91,10 +94,13 @@ No optimization was added because measurement found no application-logic bottlen
 
 - Intel runtime was tested through Rosetta rather than physical Intel hardware. The user explicitly accepted this reduced-confidence evidence for v1.
 - GUI-process Instruments attachment was replaced by the release-optimized harness. The user explicitly accepted this for v1.
+- The updated test suite has compiled but still needs execution outside Pi because the sandbox cannot connect to the test runner.
+- The system-managed login-item flow still needs a physical sign-out and sign-in check.
 - The package is intentionally not trusted by Developer ID or Apple's notarization service, so downloaded copies can trigger Gatekeeper.
 - The project directory is not currently a Git repository, so the artifact has no commit-level provenance. Do not publish it until repository and release ownership are decided.
 
 ## Review verdict
 
-Ship as a local v1 release candidate.
+The updated universal release builds and packages successfully.
+Run the test suite outside Pi and complete the login-item manual checks before treating it as a release candidate.
 Do not publish publicly without a separate release decision and a final check of the source repository, product-name clearance, and distribution location.

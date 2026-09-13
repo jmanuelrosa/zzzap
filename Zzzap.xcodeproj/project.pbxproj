@@ -14,6 +14,8 @@
 		A10000012300000100000002F /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000123000001000000030 /* MenuBarController.swift */; };
 		A100000123000001000000031 /* MenuPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000123000001000000032 /* MenuPresentationTests.swift */; };
 		A100000123000001000000033 /* Zzzap.icns in Resources */ = {isa = PBXBuildFile; fileRef = A100000123000001000000034 /* Zzzap.icns */; };
+		A100000123000001000000035 /* LoginItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000123000001000000036 /* LoginItemController.swift */; };
+		A100000123000001000000037 /* LoginItemControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000123000001000000038 /* LoginItemControllerTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -31,6 +33,8 @@
 		A1000001230000010000000F /* Zzzap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Zzzap.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A100000123000001000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A100000123000001000000034 /* Zzzap.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Zzzap.icns; sourceTree = "<group>"; };
+		A100000123000001000000036 /* LoginItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemController.swift; sourceTree = "<group>"; };
+		A100000123000001000000038 /* LoginItemControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemControllerTests.swift; sourceTree = "<group>"; };
 		A100000123000001000000012 /* ZzzapTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZzzapTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000012300000100000002C /* IdleSleepAssertion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleSleepAssertion.swift; sourceTree = "<group>"; };
 		A10000012300000100000002D /* WakeController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeController.swift; sourceTree = "<group>"; };
@@ -58,6 +62,7 @@
 				A1000001230000010000000B /* AppDelegate.swift */,
 				A10000012300000100000002C /* IdleSleepAssertion.swift */,
 				A10000012300000100000002D /* WakeController.swift */,
+				A100000123000001000000036 /* LoginItemController.swift */,
 				A100000123000001000000030 /* MenuBarController.swift */,
 				A100000123000001000000017 /* Resources */,
 			);
@@ -68,6 +73,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000012300000100000002E /* WakeControllerTests.swift */,
+				A100000123000001000000038 /* LoginItemControllerTests.swift */,
 				A100000123000001000000032 /* MenuPresentationTests.swift */,
 			);
 			path = ZzzapTests;
@@ -199,6 +205,7 @@
 				A100000123000001000000029 /* IdleSleepAssertion.swift in Sources */,
 				A10000012300000100000002A /* WakeController.swift in Sources */,
 				A10000012300000100000002F /* MenuBarController.swift in Sources */,
+				A100000123000001000000035 /* LoginItemController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -208,6 +215,7 @@
 			files = (
 				A10000012300000100000002B /* WakeControllerTests.swift in Sources */,
 				A100000123000001000000031 /* MenuPresentationTests.swift in Sources */,
+				A100000123000001000000037 /* LoginItemControllerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

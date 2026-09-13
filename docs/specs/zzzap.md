@@ -15,10 +15,14 @@ The v1 product is named **Zzzap**, uses the bundle identifier `com.jmanuelrosa.Z
 - The application runs only as a menu-bar accessory, with no Dock icon or application window.
 - Every launch begins inactive, regardless of the previous session.
 - The status item visibly distinguishes inactive, active, and failure states without relying on color alone.
-- Opening the menu shows a concise explanation that computer sleep is affected while display sleep and locking remain unchanged.
-- When inactive, the primary command is **Keep Mac Awake**.
-- When active, the primary command is **Allow Mac to Sleep**.
-- The only other command is **Quit Zzzap**.
+- Clicking the status item toggles between keeping the Mac awake and allowing normal idle sleep.
+- Clicking the status item in a failure state retries the failed action.
+- Right-clicking the status item opens a menu with a concise explanation that computer sleep is affected while display sleep and locking remain unchanged.
+- When inactive, the menu's primary command is **Keep Mac Awake**.
+- When active, the menu's primary command is **Allow Mac to Sleep**.
+- The menu includes an **Open at Login** checkbox and **Quit Zzzap**.
+- **Open at Login** uses the system login-item registration as its source of truth, and directs the user to Login Items settings when macOS requires approval.
+- A launch at login begins inactive and does not create a power assertion.
 - Enabling creates one idle-system-sleep assertion.
 - Disabling releases that assertion immediately.
 - Quitting, logging out, process termination, or restarting releases the assertion and restores normal idle sleep behavior.
@@ -28,7 +32,8 @@ The v1 product is named **Zzzap**, uses the bundle identifier `com.jmanuelrosa.Z
 ### Performance promise
 
 Zzzap adds negligible overhead beyond the unavoidable energy cost of preventing idle system sleep.
-The application is event-driven and performs no polling, repeating timer work, networking, analytics, persistence, or unrelated background activity.
+The application is event-driven and performs no polling, repeating timer work, networking, analytics, app-managed persistence, or unrelated background activity.
+The optional login-item registration is stored and enforced by macOS.
 
 ## Tech Stack
 
@@ -36,6 +41,7 @@ The application is event-driven and performs no polling, repeating timer work, n
 - Swift 6 language mode
 - macOS 13.0 minimum deployment target
 - AppKit for application lifecycle, status item, menu, and accessibility
+- Service Management through `SMAppService.mainApp` for optional launch at login
 - IOKit power management through `IOPMAssertionCreateWithName`, `kIOPMAssertPreventUserIdleSystemSleep`, and `IOPMAssertionRelease`
 - Swift Testing for unit tests, with the test bundle targeting macOS 14 or later because Xcode 26's bundled Testing framework requires it
 - Debug and Release builds use Triage-style ad-hoc signing with App Sandbox and hardened runtime disabled
@@ -107,12 +113,14 @@ Artwork/
 Zzzap/
   AppDelegate.swift                      Application lifecycle and dependency composition
   MenuBarController.swift                Status item, menu rendering, commands, and accessibility
+  LoginItemController.swift              System-managed launch-at-login registration
   WakeController.swift                   Session state transitions and UI-facing outcomes
   IdleSleepAssertion.swift               Direct IOKit assertion ownership and release
   Resources/
     Zzzap.icns                     Packaged application icon
     Info.plist                            Accessory-app and bundle configuration
 ZzzapTests/
+  LoginItemControllerTests.swift         Login-item actions and presentation
   WakeControllerTests.swift              State transition and failure behavior
   MenuPresentationTests.swift            Menu labels and state presentation
 Scripts/
@@ -176,7 +184,9 @@ Required unit behaviors:
 - Release failure retains the assertion identifier, remains logically active, and produces the release-failure presentation.
 - A successful retry after release failure becomes inactive.
 - Shutdown releases an active assertion.
-- Every state maps to the required menu title, status-item accessibility label, tooltip, and icon semantic.
+- Every wake state maps to the required menu title, status-item accessibility label, tooltip, and icon semantic.
+- Login-item states map to checked, unchecked, approval-required, or unavailable menu presentation.
+- The login-item command registers, unregisters, or opens Login Items settings according to the current system status.
 
 Use `#expect` by default and `#require` only when later assertions depend on a prerequisite.
 Import `Testing` only in the test target.
@@ -186,12 +196,14 @@ Import `Testing` only in the test target.
 Run these checks against both the Debug build and the packaged Release build before distribution because they cross the process-to-power-management boundary:
 
 - With Zzzap inactive, `pmset -g assertions` contains no assertion owned by Zzzap.
-- After selecting **Keep Mac Awake**, `pmset -g assertions` reports one `PreventUserIdleSystemSleep` assertion owned by Zzzap.
-- After selecting **Allow Mac to Sleep**, the assertion disappears immediately.
+- After clicking the inactive status item or selecting **Keep Mac Awake**, `pmset -g assertions` reports one `PreventUserIdleSystemSleep` assertion owned by Zzzap.
+- After clicking the active status item or selecting **Allow Mac to Sleep**, the assertion disappears immediately.
 - After enabling and quitting, the assertion disappears immediately.
 - Repeated enable and disable cycles never leave more than one assertion or leak an assertion after disable.
 - Display idle behavior and screen locking remain controlled by macOS settings while Zzzap is active.
 - Closing the lid and choosing Sleep from the Apple menu remain effective while Zzzap is active.
+- Enabling **Open at Login** registers the main app, disabling it unregisters the main app, and a login launch still begins inactive.
+- Revoking login-item approval in System Settings changes the menu to an approval-required state.
 
 ### Performance checks
 
@@ -221,13 +233,14 @@ Run these checks against both the Debug build and the packaged Release build bef
 - Keep the status item, command title, tooltip, and accessibility labels synchronized with the actual assertion state.
 - Remain truthful on failure, never display active state before successful assertion creation, and never display inactive state before successful assertion release.
 - Keep all AppKit UI work on the main actor.
+- Use `SMAppService.mainApp` as the only source of truth for launch-at-login state.
 - Keep Debug and Release builds ad-hoc signed, unsandboxed, and outside the hardened runtime for the approved Triage-style distribution model.
 - Disclose the expected first-launch Gatekeeper friction in installation documentation.
 - Run format, lint, build, tests, system checks, and release validation before distribution.
 
 ### Ask first
 
-- Add any dependency, entitlement, permission, network access, persistence, analytics, updater, launch-at-login behavior, or additional UI surface.
+- Add any dependency, entitlement, permission, network access, persistence beyond the system-managed login-item registration, analytics, updater, or additional UI surface.
 - Change the minimum macOS version, supported architectures, bundle identifier, signing model, or distribution channel.
 - Add timers, schedules, automation rules, keyboard shortcuts, battery rules, or state restoration.
 - Change the assertion type or prevent display sleep, screen locking, lid-close sleep, or explicit user-requested sleep.
@@ -249,12 +262,14 @@ Run these checks against both the Debug build and the packaged Release build bef
 
 - Launching Zzzap creates one menu-bar status item, no Dock icon, and no application window.
 - Every launch begins inactive and permits normal macOS idle sleep.
-- Selecting **Keep Mac Awake** creates exactly one named `PreventUserIdleSystemSleep` assertion and changes all visible and accessible state to active only after success.
+- Clicking the inactive status item or selecting **Keep Mac Awake** creates exactly one named `PreventUserIdleSystemSleep` assertion and changes all visible and accessible state to active only after success.
 - While active, idle computer sleep is prevented while display sleep and screen locking remain unchanged.
-- Selecting **Allow Mac to Sleep** releases the assertion immediately and restores inactive presentation.
+- Clicking the active status item or selecting **Allow Mac to Sleep** releases the assertion immediately and restores inactive presentation.
 - Quitting or terminating the process releases any active assertion without persistence into the next launch.
 - Assertion failure remains visibly inactive, exposes a menu-level error, and allows retry.
-- Unit tests cover all state transitions, duplicate-operation protection, failure, retry, shutdown, and presentation mapping.
+- **Open at Login** reflects macOS login-item status and can register, unregister, or guide the user to approval settings.
+- A login launch begins inactive and does not create a power assertion.
+- Unit tests cover wake-state transitions, login-item actions, duplicate-operation protection, failure, retry, shutdown, and presentation mapping.
 - Manual integration checks confirm assertion creation and release through `pmset -g assertions`.
 - Performance traces show no polling, repeating timers, recurring application work, network activity, recurring file writes, or sustained CPU use in either state.
 - The release is a universal ad-hoc-signed application with bundle identifier `com.jmanuelrosa.Zzzap`, packaged in `build/Zzzap.zip`.

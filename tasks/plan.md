@@ -20,7 +20,7 @@ Tasks are tracked in `tasks/todo.md`.
 - Use a programmatic AppKit application lifecycle with `LSUIElement`; no SwiftUI, storyboard, Dock icon, or window.
 - Use direct IOKit power assertions rather than `ProcessInfo`, a child `caffeinate` process, input simulation, or polling.
 - Use `kIOPMAssertPreventUserIdleSystemSleep`; never use its deprecated alias or a display-sleep assertion.
-- Start every process session inactive and persist nothing.
+- Start every process session inactive; persist only the user's optional main-app login registration through macOS Service Management.
 - Use Triage-style ad-hoc signing without App Sandbox or hardened runtime for both Debug and Release builds.
 - Package a universal application and disclose the expected first-launch Gatekeeper step instead of requiring Apple signing credentials.
 - Keep one source of truth in `WakeController.State`: `inactive`, `active`, `activationFailure`, or `releaseFailure`.
@@ -40,8 +40,9 @@ If the UI framework, assertion boundary, persistence model, or distribution mode
 |---|---|---|
 | `AppDelegate` | Process lifecycle and dependency composition | Creates one assertion owner, wake controller, and menu controller; begins inactive; attempts final release during graceful termination |
 | `IdleSleepAssertion` | Exclusive ownership of the IOKit assertion identifier | Idempotent throwing `acquire()` and `release()`; stores an identifier only after successful acquisition; clears it only after successful release; best-effort cleanup in `deinit` |
-| `WakeController` | User-intent state machine | Is the sole UI-facing state source; prevents duplicate calls; maps acquire and release results to the four durable states; exposes retry according to failure kind |
-| `MenuBarController` | AppKit status item, menu, commands, and accessibility | Renders only from `WakeController.State`; forwards commands to the controller; performs no power management, persistence, polling, or recurring work |
+| `WakeController` | User-intent state machine | Is the sole wake-state source; prevents duplicate calls; maps acquire and release results to the four durable states; exposes retry according to failure kind |
+| `LoginItemController` | System login-item integration | Reads `SMAppService.mainApp` as the source of truth; registers, unregisters, or opens Login Items settings according to system status |
+| `MenuBarController` | AppKit status item, menu, commands, and accessibility | Renders wake and login-item status; forwards commands to the appropriate controller; performs no power management, persistence, polling, or recurring work |
 
 All components are composed and used on the main actor.
 No concurrency, background task, timer, notification permission, or signal handler is required.
@@ -208,9 +209,9 @@ Prefer a physical Intel Mac running macOS 13 or later for the final compatibilit
 
 ## Out of Scope
 
-- Timers, schedules, rules, keyboard shortcuts, state restoration, or launch at login
+- Timers, schedules, rules, keyboard shortcuts, or wake-state restoration
 - Display-sleep or screen-lock prevention
-- Settings, windows, Dock UI, onboarding, notifications, accounts, analytics, network access, or updating
+- Settings windows, Dock UI, onboarding, notifications, accounts, analytics, network access, or updating
 - App Store packaging
 - CI setup
 - Publication or deployment without a separate human decision

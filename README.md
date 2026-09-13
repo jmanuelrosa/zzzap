@@ -13,12 +13,13 @@ The display can still turn off and the screen can still lock.
 ## Use
 
 1. Launch Zzzap.
-2. Select the outlined mug in the menu bar.
-3. Choose **Keep Mac Awake**.
-4. Choose **Allow Mac to Sleep** when finished, or quit the app.
+2. Click the outlined mug in the menu bar to keep your Mac awake.
+3. Click the filled mug when finished to allow sleep again.
+4. Right-click the mug to view details, retry a failed action, or quit Zzzap.
+5. Check **Open at Login** in that menu if you want Zzzap to start automatically after you sign in.
 
 Active mode lasts only for the current app session.
-Every launch starts inactive.
+Every launch starts inactive, including launches at login.
 
 ## Development
 
@@ -89,7 +90,8 @@ Only run that command for an archive you built yourself or obtained from a sourc
 
 ## Privacy and security
 
-Zzzap has no accounts, analytics, network access, persistence, updater, or user-data collection.
+Zzzap has no accounts, analytics, network access, updater, or user-data collection.
+macOS remembers the **Open at Login** choice through its Service Management framework; Zzzap stores no separate preference.
 It uses one native macOS idle-sleep assertion while enabled and releases it when disabled or when the process exits.
 
 Because the direct-download package is not notarized, macOS cannot verify it through Apple's notarization service.
