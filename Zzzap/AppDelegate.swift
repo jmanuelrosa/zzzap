@@ -20,7 +20,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
     let wakeController = WakeController(assertion: idleSleepAssertion)
     self.wakeController = wakeController
-    menuBarController = MenuBarController(wakeController: wakeController)
+    menuBarController = MenuBarController(
+      wakeController: wakeController,
+      loginItemController: LoginItemController()
+    )
   }
 
   func applicationWillTerminate(_ notification: Notification) {

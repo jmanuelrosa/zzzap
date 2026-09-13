@@ -33,14 +33,27 @@ Status: Approved
 
 ---
 
+### Flow: Change Open at Login
+
+1. The user right-clicks the status item and selects **Open at Login**.
+2. When disabled, Zzzap registers its main app with macOS Service Management and the item becomes checked.
+3. When enabled, Zzzap unregisters its main app and the item becomes unchecked.
+4. If macOS requires approval, the item says **Open at Login (Approval Required)** and selecting it opens Login Items settings.
+5. If registration or removal fails, the item keeps the system's current checked state and offers the failed action again.
+
+**Outcome when enabled:** macOS launches Zzzap after the user signs in, and Zzzap starts inactive without creating a power assertion.
+**Outcome when disabled:** macOS does not launch Zzzap at login.
+
+---
+
 ### Flow: Activate (Keep Awake)
 
-1. The user opens the status menu.
-2. The menu shows the inactive guidance and **Keep Mac Awake** command.
-3. The user selects **Keep Mac Awake**.
-4. The application attempts to acquire `kIOPMAssertPreventUserIdleSystemSleep`.
-5. On success, the state becomes **active** and the status item updates.
-6. On failure, the state becomes **activation failure** and the status item changes to the warning symbol. Reopening the menu shows the error and retry command.
+1. The user clicks the inactive status item.
+2. The application attempts to acquire `kIOPMAssertPreventUserIdleSystemSleep`.
+3. On success, the state becomes **active** and the status item updates.
+4. On failure, the state becomes **activation failure** and the status item changes to the warning symbol. Right-clicking the status item shows the error and retry command.
+
+The user can also right-click the status item and select **Keep Mac Awake**.
 
 **Outcome on success:** Idle system sleep is prevented while display sleep and locking remain unchanged.
 **Outcome on failure:** The Mac follows its normal sleep settings and the application never claims otherwise.
@@ -49,11 +62,12 @@ Status: Approved
 
 ### Flow: Deactivate (Allow Sleep)
 
-1. The user opens the menu in the **active** state.
-2. The user selects **Allow Mac to Sleep**.
-3. The application attempts to release its assertion.
-4. On success, the state becomes **inactive** and the status item updates.
-5. On failure, the state becomes **release failure**, retains the assertion identifier, and remains logically active. Reopening the menu shows the error and retry command.
+1. The user clicks the active status item.
+2. The application attempts to release its assertion.
+3. On success, the state becomes **inactive** and the status item updates.
+4. On failure, the state becomes **release failure**, retains the assertion identifier, and remains logically active. Right-clicking the status item shows the error and retry command.
+
+The user can also right-click the status item and select **Allow Mac to Sleep**.
 
 **Outcome on success:** The Mac resumes normal idle-sleep behavior immediately.
 **Outcome on failure:** Zzzap conservatively reports that it may still be preventing idle sleep.
@@ -62,7 +76,7 @@ Status: Approved
 
 ### Flow: Retry After Activation Failure
 
-1. The user opens the menu in **activation failure** and selects **Try Again**.
+1. The user clicks the warning status item, or right-clicks it and selects **Try Again**.
 2. The application retries assertion acquisition.
 3. Success enters **active**; failure remains in **activation failure**.
 
@@ -70,7 +84,7 @@ Status: Approved
 
 ### Flow: Retry After Release Failure
 
-1. The user opens the menu in **release failure** and selects **Try Again**.
+1. The user clicks the warning status item, or right-clicks it and selects **Try Again**.
 2. The application retries assertion release using the retained identifier.
 3. Success enters **inactive**; failure remains in **release failure**.
 
@@ -78,11 +92,11 @@ Status: Approved
 
 ### Flow: Quit
 
-1. The user selects **Quit Zzzap**.
+1. The user right-clicks the status item and selects **Quit Zzzap**.
 2. If an assertion identifier is held, the application makes a final release attempt.
 3. The application terminates even if that attempt fails because macOS removes process-owned assertions when the process exits.
 
-**Outcome:** The process exits, no state persists, and normal sleep behavior resumes.
+**Outcome:** The process exits, no wake state persists, and normal sleep behavior resumes. The system-managed **Open at Login** choice remains unchanged.
 
 ---
 
@@ -126,10 +140,11 @@ The coffee mug is the universal symbol for staying awake: playful, happy, and im
 - `exclamationmark.triangle`: Standard system warning idiom used for either failure; the tooltip and accessibility label state the consequence.
 
 **Behavior:**
-- **Click:** Opens associated `NSMenu`
-- **Right-click:** Same as click (no context menu distinction)
+- **Click:** Performs the current primary action: enable, disable, or retry
+- **Right-click or Control-click:** Opens the associated contextual `NSMenu`
 - **VoiceOver focus:** Announces accessibility label
-- **VoiceOver activate:** Opens menu
+- **VoiceOver activate:** Performs the current primary action
+- **VoiceOver show menu:** Opens the contextual menu
 
 **Appearance adaptation:**
 - Symbols render in template mode, inheriting menu bar foreground color
@@ -146,7 +161,7 @@ The coffee mug is the universal symbol for staying awake: playful, happy, and im
 
 ### Surface: Status Menu
 
-The menu provides state explanation, primary command, and quit. No submenus, no settings.
+The menu provides state explanation, the wake command, the **Open at Login** setting, and quit. It uses no submenus or separate settings window.
 
 #### Menu Structure by State
 
@@ -158,7 +173,9 @@ The menu provides state explanation, primary command, and quit. No submenus, no 
 +---------------------------------------------+
 | Keep Mac Awake                              |  <- Primary command
 +---------------------------------------------+
-| Quit Zzzap                           |  <- Quit command
+| [ ] Open at Login                           |  <- Login-item setting
++---------------------------------------------+
+| Quit Zzzap                                  |  <- Quit command
 +---------------------------------------------+
 ```
 
@@ -170,7 +187,9 @@ The menu provides state explanation, primary command, and quit. No submenus, no 
 +---------------------------------------------+
 | Allow Mac to Sleep                          |  <- Primary command
 +---------------------------------------------+
-| Quit Zzzap                           |  <- Quit command
+| [x] Open at Login                           |  <- Login-item setting, independently enabled
++---------------------------------------------+
+| Quit Zzzap                                  |  <- Quit command
 +---------------------------------------------+
 ```
 
@@ -182,7 +201,9 @@ The menu provides state explanation, primary command, and quit. No submenus, no 
 +---------------------------------------------+
 | Try Again                                   |  <- Retry acquisition
 +---------------------------------------------+
-| Quit Zzzap                           |  <- Quit command
+| [ ] Open at Login                           |  <- Login-item setting
++---------------------------------------------+
+| Quit Zzzap                                  |  <- Quit command
 +---------------------------------------------+
 ```
 
@@ -194,9 +215,13 @@ The menu provides state explanation, primary command, and quit. No submenus, no 
 +---------------------------------------------+
 | Try Again                                   |  <- Retry release
 +---------------------------------------------+
-| Quit Zzzap                           |  <- Quit command
+| [ ] Open at Login                           |  <- Login-item setting
++---------------------------------------------+
+| Quit Zzzap                                  |  <- Quit command
 +---------------------------------------------+
 ```
+
+The **Open at Login** checkmark is independent of wake state; the examples show both values across the state diagrams.
 
 #### State Matrix: Menu Items
 
@@ -209,6 +234,12 @@ The menu provides state explanation, primary command, and quit. No submenus, no 
 | Primary (active) | Active | "Allow Mac to Sleep" | Yes | (none) | "Allow Mac to Sleep, currently active" |
 | Retry acquisition | Activation failure | "Try Again" | Yes | (none) | "Try keeping the Mac awake again" |
 | Retry release | Release failure | "Try Again" | Yes | (none) | "Try allowing the Mac to sleep again" |
+| Open at login | Disabled | "Open at Login" | Yes, unchecked | (none) | "Open at Login, disabled" |
+| Open at login | Enabled | "Open at Login" | Yes, checked | (none) | "Open at Login, enabled" |
+| Open at login | Approval required | "Open at Login (Approval Required)" | Yes, unchecked | (none) | "Open at Login, approval required, opens Login Items settings" |
+| Open at login | Unavailable | "Open at Login Unavailable" | No | (none) | "Open at Login unavailable" |
+| Open at login retry | Registration failed | "Try Enabling Open at Login" | Yes, unchecked | (none) | "Open at Login could not be enabled, try again" |
+| Open at login retry | Removal failed | "Try Disabling Open at Login" | Yes, checked | (none) | "Open at Login could not be disabled, try again" |
 | Quit | All | "Quit Zzzap" | Yes | Cmd+Q | "Quit Zzzap" |
 
 **Guidance copy rationale:** "Your screen can still turn off and lock." is:
@@ -231,8 +262,9 @@ The menu provides state explanation, primary command, and quit. No submenus, no 
 
 **Focus order (VoiceOver):**
 1. Guidance/error text (read as informational)
-2. Primary command
-3. Quit command
+2. Primary wake command
+3. Open at Login
+4. Quit command
 
 **Responsive:** Menu width adapts to content; macOS manages minimum/maximum
 
@@ -244,11 +276,19 @@ The menu provides state explanation, primary command, and quit. No submenus, no 
 
 | Current state | User action | Successful result | Failed result |
 |---------------|-------------|-------------------|---------------|
-| Inactive | Keep Mac Awake | Active | Activation failure |
-| Activation failure | Try Again | Active | Activation failure |
-| Active | Allow Mac to Sleep | Inactive | Release failure |
-| Release failure | Try Again | Inactive | Release failure |
+| Inactive | Click or Keep Mac Awake | Active | Activation failure |
+| Activation failure | Click or Try Again | Active | Activation failure |
+| Active | Click or Allow Mac to Sleep | Inactive | Release failure |
+| Release failure | Click or Try Again | Inactive | Release failure |
 | Any | Quit Zzzap | Terminated | Terminated after best-effort release |
+
+| Current login-item status | User action | Result |
+|---------------------------|-------------|--------|
+| Disabled | Open at Login | Register main app |
+| Enabled | Open at Login | Unregister main app |
+| Approval required | Open at Login (Approval Required) | Open Login Items settings |
+| Unavailable | Open at Login Unavailable | No action |
+| Registration or removal failed | Retry item | Retry the failed action |
 
 Acquisition and release are synchronous operations with no separately rendered loading state.
 The status item remains in its previous truthful state until the operation returns.
@@ -264,11 +304,13 @@ Abrupt process termination relies on macOS process ownership to remove the asser
 
 | Event | Announcement |
 |-------|--------------|
-| Status item focused | "[Accessibility label], menu bar extra, press space to open menu" |
-| Menu opened | "Zzzap menu, [item count] items" |
+| Status item focused | "[Accessibility label], menu bar extra" |
+| Status item activated | Performs the current primary action |
+| Contextual menu opened | "Zzzap menu, [item count] items" |
 | Guidance item focused | "Information: Your screen can still turn off and lock" |
 | Activation error focused | "Error: Couldn't keep your Mac awake" |
 | Release error focused | "Error: Couldn't allow your Mac to sleep" |
+| Open at Login focused | Announces its checked, unchecked, approval-required, unavailable, or retry label |
 | Command activated | "[Command name], activated" followed by menu close |
 | State change to active | (No automatic announcement; user must re-focus status item) |
 | State change to inactive | (No automatic announcement; user must re-focus status item) |
@@ -278,7 +320,8 @@ Abrupt process termination relies on macOS process ownership to remove the asser
 | Context | Key | Action |
 |---------|-----|--------|
 | Menu bar | Arrow keys | Move between status items |
-| Menu bar | Space/Return | Open focused status item menu |
+| Menu bar | Space/Return | Perform the focused status item's primary action |
+| Menu bar | VoiceOver show-menu action | Open the focused status item's contextual menu |
 | Menu open | Up/Down | Navigate menu items |
 | Menu open | Return/Space | Activate highlighted item |
 | Menu open | Escape | Close menu |
