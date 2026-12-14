@@ -1,0 +1,236 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test and package release
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      previous: ${{ steps.version.outputs.previous }}
+      artifact_id: ${{ steps.archive.outputs.artifact-id }}
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Calculate the next version
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
+            python3 Scripts/next-release.py >> "$GITHUB_OUTPUT"
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_26.4.1.app/Contents/Developer
+      - name: Lint
+        run: xcrun swift-format lint --strict --recursive Zzzap ZzzapTests
+      - name: Test
+        run: >-
+          ./Scripts/xcodebuild.sh
+          -project Zzzap.xcodeproj
+          -scheme Zzzap
+          -destination 'platform=macOS'
+          -derivedDataPath build/DerivedData
+          test
+      - name: Install Gitleaks
+        run: brew install gitleaks
+      - name: Build release files
+        shell: bash
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: ./Scripts/build.sh --adhoc-release "${TAG#v}"
+      - name: Verify the app inside the disk image
+        shell: bash
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          mount=$(mktemp -d "$RUNNER_TEMP/zzzap-mount.XXXXXX")
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "build/distribution/Zzzap-${TAG#v}.dmg"
+          trap 'hdiutil detach "$mount"' EXIT
+          codesign --verify --deep --strict "$mount/Zzzap.app"
+          test "$(readlink "$mount/Applications")" = /Applications
+      - name: Upload release files
+        id: archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zzzap-release-${{ github.run_attempt }}
+          path: |
+            build/distribution/Zzzap-*.zip
+            build/distribution/Zzzap-*.dmg
+            build/distribution/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    permissions:
+      contents: write
+    outputs:
+      zip_sha256: ${{ steps.checksums.outputs.zip_sha256 }}
+    steps:
+      - name: Check release environment
+        shell: bash
+        env:
+          RELEASES_ENABLED: ${{ vars.RELEASES_ENABLED }}
+        run: |
+          if [[ "$RELEASES_ENABLED" != true ]]; then
+            echo '::error::Configure the release environment before enabling automatic publication.'
+            exit 1
+          fi
+      - name: Download this run's release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: ${{ runner.temp }}/zzzap-release
+          digest-mismatch: error
+      - name: Verify the ZIP and DMG checksums
+        id: checksums
+        working-directory: ${{ runner.temp }}/zzzap-release
+        shell: bash
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          version="${TAG#v}"
+          sums=$(sha256sum "Zzzap-$version.zip" "Zzzap-$version.dmg")
+          printf '%s\n' "$sums" | diff -u SHA256SUMS.txt -
+          printf 'zip_sha256=%s\n' "${sums%% *}" >> "$GITHUB_OUTPUT"
+      - name: Publish on the build commit
+        working-directory: ${{ runner.temp }}/zzzap-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          PREVIOUS: ${{ needs.build.outputs.previous }}
+        run: |
+          existing_tag=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" |
+            jq -r --arg ref "refs/tags/$TAG" '.[] | select(.ref == $ref) | .ref')
+          existing_release=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -r --arg tag "$TAG" '.[] | select(.tag_name == $tag) | .tag_name')
+          if [[ -n "$existing_tag" || -n "$existing_release" ]]; then
+            echo '::error::A tag or release already exists for this version.'
+            exit 1
+          fi
+          version="${TAG#v}"
+          args=(--generate-notes)
+          if [[ -n "$PREVIOUS" ]]; then
+            args+=(--notes-start-tag "$PREVIOUS")
+          fi
+          gh release create "$TAG" "Zzzap-$version.zip" "Zzzap-$version.dmg" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Zzzap $version" --latest \
+            "${args[@]}" \
+            --notes 'This build is ad-hoc signed and not notarized. macOS may block first launch, including after Homebrew installation. Verify the download with SHA256SUMS.txt.'
+
+  homebrew:
+    name: Open Homebrew cask PR
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: homebrew-tap
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+      TAP: ${{ github.repository_owner }}/homebrew-tap
+    steps:
+      - name: Check that the release is still current
+        id: current
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          if [[ "$TAG" == "$latest" ]]; then
+            echo 'update=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping the tap update for $TAG; $latest is already published."
+          fi
+      - name: Create a tap-scoped token
+        if: steps.current.outputs.update == 'true'
+        id: tap-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.TAP_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TAP_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: homebrew-tap
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Propose the cask update
+        if: steps.current.outputs.update == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.tap-token.outputs.token }}
+          ZIP_SHA256: ${{ needs.publish.outputs.zip_sha256 }}
+        run: |
+          [[ "$TAG" =~ ^v0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ && "$ZIP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          version="${TAG#v}"
+          source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          cask="$RUNNER_TEMP/zzzap.rb"
+          branch="ci/zzzap-$TAG"
+          title="ci(cask): update zzzap to $version"
+          base=$(gh repo view "$TAP" --json defaultBranchRef --jq .defaultBranchRef.name)
+          ref=$(gh api "repos/$TAP/git/matching-refs/heads/$branch" |
+            jq -r --arg ref "refs/heads/$branch" '.[] | select(.ref == $ref) | .ref')
+          if [[ -z "$ref" ]]; then
+            base_sha=$(gh api "repos/$TAP/git/ref/heads/$base" --jq .object.sha)
+            gh api "repos/$TAP/git/refs" -f ref="refs/heads/$branch" -f sha="$base_sha" --silent
+          fi
+
+          printf '%s\n' \
+            'cask "zzzap" do' \
+            "  version \"$version\"" \
+            "  sha256 \"$ZIP_SHA256\"" \
+            '' \
+            "  url \"$source/releases/download/v#{version}/Zzzap-#{version}.zip\"" \
+            '  name "Zzzap"' \
+            '  desc "Menu bar utility to prevent idle system sleep"' \
+            "  homepage \"$source\"" \
+            '' \
+            '  depends_on macos: :ventura' \
+            '  app "Zzzap.app"' \
+            '' \
+            '  caveats "Zzzap is ad-hoc signed and not notarized. macOS may block first launch."' \
+            'end' > "$cask"
+
+          current_sha=$(gh api "repos/$TAP/contents/Casks?ref=$branch" \
+            --jq '.[] | select(.name == "zzzap.rb") | .sha')
+          if [[ "$current_sha" != "$(git hash-object "$cask")" ]]; then
+            args=()
+            if [[ -n "$current_sha" ]]; then
+              args+=(-f sha="$current_sha")
+            fi
+            content=$(base64 --wrap=0 "$cask")
+            gh api --method PUT "repos/$TAP/contents/Casks/zzzap.rb" \
+              -f message="$title" -f branch="$branch" -f content="$content" "${args[@]}" --silent
+          fi
+
+          existing=$(gh pr list --repo "$TAP" --head "$branch" --base "$base" --state all \
+            --json url,state --jq '.[0] | select(.state == "OPEN" or .state == "MERGED") | .url')
+          if [[ -n "$existing" ]]; then
+            printf '%s\n' "$existing"
+          else
+            gh pr create --repo "$TAP" --head "$branch" --base "$base" --title "$title" \
+              --body "Install the ZIP from $source/releases/tag/$TAG. The cask verifies the ZIP checksum and leaves quarantine intact."
+          fi
