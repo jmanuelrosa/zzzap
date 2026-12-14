@@ -1,5 +1,7 @@
 # Tasks: Zzzap
 
+This is the original implementation checklist. Follow `README.md` for current signing, distribution, and installation instructions.
+
 Status: Complete
 
 ## Task 1: Bootstrap the buildable accessory application

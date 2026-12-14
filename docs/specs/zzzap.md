@@ -8,7 +8,8 @@ Zzzap is a native macOS menu-bar utility for people who need a Mac to continue w
 It provides one explicit choice: prevent idle computer sleep for the current app session, or allow macOS to manage sleep normally.
 It does not prevent display sleep, screen locking, lid-close sleep, explicit user-requested sleep, or protective system sleep caused by low battery or thermal conditions.
 
-The v1 product is named **Zzzap**, uses the bundle identifier `com.jmanuelrosa.Zzzap`, supports macOS 13 and later, and ships as a universal Apple Silicon and Intel application through Triage-style direct distribution: an ad-hoc-signed ZIP with no App Store submission or notarization.
+The v1 product is named **Zzzap**, uses the bundle identifier `com.jmanuelrosa.Zzzap`, and supports macOS 13 and later on Apple Silicon and Intel.
+Binary releases use a universal ZIP signed with Developer ID and notarized by Apple, with no App Store submission.
 
 ### User experience
 
@@ -44,8 +45,8 @@ The optional login-item registration is stored and enforced by macOS.
 - Service Management through `SMAppService.mainApp` for optional launch at login
 - IOKit power management through `IOPMAssertionCreateWithName`, `kIOPMAssertPreventUserIdleSystemSleep`, and `IOPMAssertionRelease`
 - Swift Testing for unit tests, with the test bundle targeting macOS 14 or later because Xcode 26's bundled Testing framework requires it
-- Debug and Release builds use Triage-style ad-hoc signing with App Sandbox and hardened runtime disabled
-- Direct distribution uses a universal ZIP and requires no Apple Developer identity or notarization credential
+- Local builds use ad-hoc signing; Release enables Hardened Runtime and App Sandbox remains off pending runtime compatibility checks
+- Distribution requires a Developer ID Application certificate and notarization on a trusted Mac; CI does not publish releases
 - No third-party packages or runtime services
 
 The deprecated `kIOPMAssertionTypeNoIdleSleep` alias must not be used.
@@ -53,11 +54,7 @@ The application must hold at most one power assertion and must update visible st
 
 ## Commands
 
-Open the project:
-
-```bash
-open Zzzap.xcodeproj
-```
+Open `Zzzap.xcodeproj` from Finder rather than from a shell that may export credentials.
 
 Format source and tests:
 
@@ -74,34 +71,22 @@ xcrun swift-format lint --strict --recursive Zzzap ZzzapTests
 Build the debug application:
 
 ```bash
-xcodebuild -project Zzzap.xcodeproj -scheme "Zzzap" -configuration Debug -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData build
+./Scripts/xcodebuild.sh -project Zzzap.xcodeproj -scheme Zzzap -configuration Debug -destination 'platform=macOS' -derivedDataPath build/DerivedData build
 ```
 
 Run the test suite:
 
 ```bash
-xcodebuild -project Zzzap.xcodeproj -scheme "Zzzap" -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData test
+./Scripts/xcodebuild.sh -project Zzzap.xcodeproj -scheme Zzzap -destination 'platform=macOS' -derivedDataPath build/DerivedData test
 ```
 
-Build the universal ad-hoc-signed application and direct-download archive:
+Build the universal application for local use:
 
 ```bash
 ./Scripts/build.sh
 ```
 
-The script runs the equivalent Release build with explicit universal architectures:
-
-```bash
-xcodebuild -project Zzzap.xcodeproj -scheme "Zzzap" -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build/ReleaseDerivedData ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- build
-```
-
-Verify the package:
-
-```bash
-lipo -archs "build/release/Zzzap.app/Contents/MacOS/Zzzap"
-codesign --verify --deep --strict --verbose=4 "build/release/Zzzap.app"
-ditto -x -k build/Zzzap.zip build/package-check
-```
+Follow the release procedure in `README.md` to package, verify, and publish the Developer ID signed app.
 
 ## Project Structure
 
@@ -124,8 +109,9 @@ ZzzapTests/
   WakeControllerTests.swift              State transition and failure behavior
   MenuPresentationTests.swift            Menu labels and state presentation
 Scripts/
-  build.sh                               Universal build, ad-hoc signing, and ZIP packaging
-README.md                                Build, install, and Gatekeeper guidance
+  build.sh                               Universal build and signed release packaging
+  xcodebuild.sh                          Xcode build with an allowlisted environment
+README.md                                Build, release, and installation guidance
 docs/
   ideas/zzzap.md                  Approved product idea
   specs/zzzap.md                  Product and engineering specification
@@ -205,6 +191,11 @@ Run these checks against both the Debug build and the packaged Release build bef
 - Enabling **Open at Login** registers the main app, disabling it unregisters the main app, and a login launch still begins inactive.
 - Revoking login-item approval in System Settings changes the menu to an approval-required state.
 
+Before enabling App Sandbox by default, repeat these checks with a Developer ID signed Release build using `ENABLE_APP_SANDBOX=YES` in clean test accounts on macOS 13 and current macOS.
+Confirm the sandbox entitlement is present and the flows produce no sandbox denials.
+Verify that enabling **Open at Login** launches Zzzap inactive after signing out and back in, then disable it and verify that Zzzap does not launch on the next login.
+Repeat the login checks after an in-place upgrade with **Open at Login** enabled.
+
 ### Performance checks
 
 - A Time Profiler trace while inactive shows no repeating application work after startup settles.
@@ -217,8 +208,8 @@ Run these checks against both the Debug build and the packaged Release build bef
 
 - The archive contains both `arm64` and `x86_64` executable slices.
 - The application icon is present in the packaged bundle.
-- `codesign` validates the ad-hoc signature.
-- Installation documentation explains that an unnotarized direct download may require right-click Open or quarantine removal on first launch.
+- The extracted app passes code signature, notarization ticket, and Gatekeeper checks.
+- A fresh download opens normally on the supported macOS test machines.
 - VoiceOver announces the application name, current state, and primary command.
 - The application exposes no Dock icon or main window.
 
@@ -234,8 +225,8 @@ Run these checks against both the Debug build and the packaged Release build bef
 - Remain truthful on failure, never display active state before successful assertion creation, and never display inactive state before successful assertion release.
 - Keep all AppKit UI work on the main actor.
 - Use `SMAppService.mainApp` as the only source of truth for launch-at-login state.
-- Keep Debug and Release builds ad-hoc signed, unsandboxed, and outside the hardened runtime for the approved Triage-style distribution model.
-- Disclose the expected first-launch Gatekeeper friction in installation documentation.
+- Keep ad-hoc builds local and retain Hardened Runtime in distributed builds.
+- Keep signing and notarization credentials off CI, and publish only verified release artifacts from a reviewed tag.
 - Run format, lint, build, tests, system checks, and release validation before distribution.
 
 ### Ask first
@@ -272,8 +263,8 @@ Run these checks against both the Debug build and the packaged Release build bef
 - Unit tests cover wake-state transitions, login-item actions, duplicate-operation protection, failure, retry, shutdown, and presentation mapping.
 - Manual integration checks confirm assertion creation and release through `pmset -g assertions`.
 - Performance traces show no polling, repeating timers, recurring application work, network activity, recurring file writes, or sustained CPU use in either state.
-- The release is a universal ad-hoc-signed application with bundle identifier `com.jmanuelrosa.Zzzap`, packaged in `build/Zzzap.zip`.
-- Build and install documentation clearly explains the expected Gatekeeper behavior for an unnotarized direct download.
+- The release is a universal Developer ID signed and notarized application with bundle identifier `com.jmanuelrosa.Zzzap`, packaged in `build/distribution/Zzzap.zip`.
+- Installation does not require overriding Gatekeeper.
 
 ## Open Questions
 

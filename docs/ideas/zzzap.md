@@ -22,7 +22,7 @@ It performs no polling, networking, analytics, or unrelated background work.
 - [ ] Users can distinguish active and inactive states without opening the menu. Test alternative icons with a small usability study.
 - [ ] Users understand that the display may turn off and lock while the computer remains awake. Test the wording with non-technical Mac users.
 - [ ] Session-only behavior feels safe rather than broken. Verify that users expect normal sleep behavior to return after quitting or restarting.
-- [ ] Users accept the documented first-launch Gatekeeper step required by an unnotarized direct download.
+- [ ] Users can open a signed and notarized direct download without overriding Gatekeeper.
 - [ ] The utility produces no meaningful CPU usage or periodic wakeups while idle. Verify with macOS performance and energy tools.
 
 ## MVP Scope
