@@ -1,7 +1,12 @@
 import AppKit
+import OSLog
 
 @MainActor
 final class MenuBarController: NSObject {
+  private static let logger = Logger(
+    subsystem: Bundle.main.bundleIdentifier ?? "", category: "LoginItem"
+  )
+
   private let wakeController: WakeController
   private let loginItemController: LoginItemController
   private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -109,6 +114,10 @@ final class MenuBarController: NSObject {
     do {
       try loginItemController.toggle()
     } catch {
+      let toggleError = error as NSError
+      Self.logger.error(
+        "Open at Login toggle failed (domain: \(toggleError.domain, privacy: .public), code: \(toggleError.code, privacy: .public))"
+      )
       NSSound.beep()
     }
     render()
