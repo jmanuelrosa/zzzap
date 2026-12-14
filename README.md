@@ -55,8 +55,31 @@ CI has no release-write permission and never publishes files.
 
 ## Release
 
-Distribute source only until a maintainer can sign with a Developer ID Application certificate and notarize the app on a trusted Mac.
-Keep the signing identity and notarization credentials in the local Keychain, not in GitHub or the repository.
+Build releases locally from a fresh checkout of a reviewed version tag after CI passes.
+Keep signing and notarization credentials in the local Keychain, not in GitHub or the repository.
+
+### Beta without Developer ID
+
+With Gitleaks installed, run:
+
+```bash
+./Scripts/build.sh --beta
+```
+
+Attach `build/distribution/Zzzap-beta.zip` and `build/distribution/Zzzap-beta.zip.sha256` to a draft GitHub prerelease for the exact tag used to build the ZIP.
+Download the uploaded ZIP and run `shasum -a 256 -c Zzzap-beta.zip.sha256` beside the checksum file before publishing the draft.
+
+The beta is ad-hoc signed, not notarized, and may be blocked by Gatekeeper.
+Check first launch on macOS 13 and current macOS and report any restriction in the release notes.
+Verify sleep prevention and launch at login as described in `docs/specs/zzzap.md`.
+
+After the public prerelease is available, a third-party cask in `jmanuelrosa/homebrew-tap` can use its ZIP URL and SHA-256.
+Test the cask on a clean Mac and leave quarantine intact.
+Homebrew checks the download against the cask checksum; it doesn't make the app trusted by Gatekeeper.
+
+### Notarized release
+
+Use this path when a Developer ID Application certificate is available.
 
 1. Update the app version in Xcode and tag the reviewed commit after CI passes.
 2. Build from a fresh checkout of that tag with Gitleaks available.
@@ -77,8 +100,9 @@ If a build credential is exposed, revoke it at the issuer and review its recent 
 
 ## Install
 
-Download the signed `Zzzap.zip` from the official GitHub Release, expand it, move `Zzzap.app` to `/Applications`, and open it normally.
-If macOS blocks the app, stop and build from reviewed source or report the blocked download.
+Download `Zzzap.zip` from the official GitHub Release, expand it, move `Zzzap.app` to `/Applications`, and open it normally.
+If you're trying a beta, use `Zzzap-beta.zip` and its matching checksum instead.
+If macOS blocks the app, build from reviewed source or report the blocked download.
 
 ## Privacy and security
 
