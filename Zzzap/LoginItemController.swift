@@ -7,6 +7,20 @@ final class LoginItemController {
     case enabled
     case requiresApproval
     case unavailable
+
+    init(systemStatus: SMAppService.Status) {
+      switch systemStatus {
+      case .notRegistered, .notFound:
+        // Let Service Management decide whether registration is possible when the user opts in.
+        self = .disabled
+      case .enabled:
+        self = .enabled
+      case .requiresApproval:
+        self = .requiresApproval
+      @unknown default:
+        self = .unavailable
+      }
+    }
   }
 
   private let service: LoginItemServicing
@@ -131,18 +145,7 @@ private final class SystemLoginItemService: LoginItemServicing {
   private let service = SMAppService.mainApp
 
   var status: LoginItemController.Status {
-    switch service.status {
-    case .notRegistered:
-      .disabled
-    case .enabled:
-      .enabled
-    case .requiresApproval:
-      .requiresApproval
-    case .notFound:
-      .unavailable
-    @unknown default:
-      .unavailable
-    }
+    .init(systemStatus: service.status)
   }
 
   func register() throws {

@@ -1,3 +1,4 @@
+import ServiceManagement
 import Testing
 
 @testable import Zzzap
@@ -48,15 +49,26 @@ struct LoginItemControllerTests {
     ]
   }
 
-  @Test
-  func enablingRegistersTheMainApp() throws {
-    let service = FakeLoginItemService(status: .disabled)
+  @Test(arguments: [SMAppService.Status.notFound, .notRegistered])
+  func registrationWaitsForUserActionAndSystemStatus(systemStatus: SMAppService.Status) throws {
+    let service = FakeLoginItemService(status: .init(systemStatus: systemStatus))
     let controller = LoginItemController(service: service)
+    controller.refresh()
+
+    #expect(service.registerCount == 0)
+    #expect(controller.presentation.isEnabled)
+    #expect(!controller.presentation.isChecked)
 
     try controller.toggle()
 
     #expect(service.registerCount == 1)
-    #expect(controller.status == .enabled)
+    #expect(!controller.presentation.isChecked)
+
+    service.status = .init(systemStatus: .enabled)
+    controller.refresh()
+
+    #expect(controller.presentation.isEnabled)
+    #expect(controller.presentation.isChecked)
   }
 
   @Test
@@ -162,7 +174,6 @@ private final class FakeLoginItemService: LoginItemServicing {
     if shouldFail {
       throw Failure.operation
     }
-    status = .enabled
   }
 
   func unregister() throws {
