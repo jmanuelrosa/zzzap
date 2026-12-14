@@ -50,24 +50,28 @@ It is ad-hoc signed for local use only.
 
 ## Continuous integration
 
-Every pull request runs Swift formatting checks, the test suite, a universal build, and a full-history Gitleaks scan.
-CI has no release-write permission and never publishes files.
+Every pull request runs Swift formatting checks, the test suite, a universal build, and a full-history Gitleaks scan with a read-only token.
+The beta release workflow can create a draft but never publishes it.
 
 ## Release
 
-Build releases locally from a fresh checkout of a reviewed version tag after CI passes.
 Keep signing and notarization credentials in the local Keychain, not in GitHub or the repository.
 
 ### Beta without Developer ID
 
-With Gitleaks installed, run:
+One-time setup: in GitHub **Settings → Environments**, create `beta-release`.
+Under **Deployment branches and tags**, select **Selected branches and tags** and allow only the `main` branch.
+Then set the environment variable `BETA_DRAFTS_ENABLED` to `true` in that environment.
 
-```bash
-./Scripts/build.sh --beta
-```
+In **Actions → Release beta**, run the workflow on `main` with an unused beta tag, such as `v1.0.0-beta.2`.
+It tests and builds with a read-only token, verifies the ZIP and checksum in a separate job, then creates a draft prerelease at the exact build commit.
+Signed-in GitHub users can download the Actions artifact for one day even while the release is a draft.
 
-Attach `build/distribution/Zzzap-beta.zip` and `build/distribution/Zzzap-beta.zip.sha256` to a draft GitHub prerelease for the exact tag used to build the ZIP.
-Download the uploaded ZIP and run `shasum -a 256 -c Zzzap-beta.zip.sha256` beside the checksum file before publishing the draft.
+Download both files from the draft and run `shasum -a 256 -c Zzzap-beta.zip.sha256` beside the ZIP.
+Publish the draft manually after the smoke tests below.
+
+For a local build, run `./Scripts/build.sh --beta` from a fresh checkout of the reviewed commit with Gitleaks installed.
+It creates `build/distribution/Zzzap-beta.zip` and `build/distribution/Zzzap-beta.zip.sha256`.
 
 The beta is ad-hoc signed, not notarized, and may be blocked by Gatekeeper.
 Check first launch on macOS 13 and current macOS and report any restriction in the release notes.
