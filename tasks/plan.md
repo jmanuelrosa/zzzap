@@ -1,5 +1,7 @@
 # Implementation Plan: Zzzap
 
+This is the original implementation plan. Follow `README.md` for current signing, distribution, and installation instructions.
+
 Status: Complete
 
 ## Overview

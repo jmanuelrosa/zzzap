@@ -1,5 +1,7 @@
 # Verification: Zzzap v1
 
+This report records the original pre-notarization build. Follow `README.md` for current signing, distribution, and installation instructions.
+
 Status: Build passed; updated test execution and login-item verification pending
 
 ## Artifact

@@ -23,11 +23,7 @@ Every launch starts inactive, including launches at login.
 
 ## Development
 
-Open the project:
-
-```bash
-open Zzzap.xcodeproj
-```
+Open `Zzzap.xcodeproj` from Finder so Xcode does not inherit credentials from a development shell.
 
 Format and lint:
 
@@ -39,54 +35,50 @@ xcrun swift-format lint --strict --recursive Zzzap ZzzapTests
 Build and test:
 
 ```bash
-xcodebuild -project Zzzap.xcodeproj -scheme "Zzzap" -configuration Debug -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData build
-xcodebuild -project Zzzap.xcodeproj -scheme "Zzzap" -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData test
+./Scripts/xcodebuild.sh -project Zzzap.xcodeproj -scheme Zzzap -configuration Debug -destination 'platform=macOS' -derivedDataPath build/DerivedData build
+./Scripts/xcodebuild.sh -project Zzzap.xcodeproj -scheme Zzzap -destination 'platform=macOS' -derivedDataPath build/DerivedData test
 ```
 
-## Build the direct-download package
+## Build a local copy
 
 ```bash
 ./Scripts/build.sh
 ```
 
-The script creates:
-
-- `build/release/Zzzap.app`
-- `build/Zzzap.zip`
-
-The application is universal for Apple Silicon and Intel Macs.
-It is ad-hoc signed, not sandboxed, and not notarized, following the same direct-distribution approach as Triage.
+This builds a universal app for Apple Silicon and Intel at `build/ReleaseDerivedData/Build/Products/Release/Zzzap.app`.
+It is ad-hoc signed for local use only.
 
 ## Continuous integration
 
-Every pull request runs Swift formatting checks, the test suite, and a full-history Gitleaks scan.
+Every pull request runs Swift formatting checks, the test suite, a universal build, and a full-history Gitleaks scan.
+CI has no release-write permission and never publishes files.
 
 ## Release
 
-Update the app version in Xcode, commit the change, then push a version tag:
+Distribute source only until a maintainer can sign with a Developer ID Application certificate and notarize the app on a trusted Mac.
+Keep the signing identity and notarization credentials in the local Keychain, not in GitHub or the repository.
 
-```bash
-git tag -a v1.0.0 -m "Zzzap 1.0.0"
-git push origin v1.0.0
-```
+1. Update the app version in Xcode and tag the reviewed commit after CI passes.
+2. Build from a fresh checkout of that tag with Gitleaks available.
+   Use `security find-identity -v -p codesigning` to obtain the Developer ID Application certificate fingerprint and `xcrun notarytool store-credentials` to set up a local Keychain profile.
 
-The release workflow reruns linting and tests, builds `Zzzap.zip`, and publishes it to a GitHub Release with generated notes.
-The published archive remains ad-hoc signed and is not notarized.
+   ```bash
+   env DEVELOPER_ID_APPLICATION=FINGERPRINT NOTARY_KEYCHAIN_PROFILE=PROFILE ./Scripts/build.sh --release
+   ```
+
+3. Use `build/distribution/Zzzap.zip` only after that command succeeds.
+   It scans the signed bundle before submitting it to Apple, staples the notarization ticket, then checks the signature, ticket, and Gatekeeper assessment on a copy extracted from the final ZIP.
+4. On macOS 13 and current macOS, download and open the archive normally, then verify the sleep assertion and launch-at-login flows in `docs/specs/zzzap.md`.
+5. Push the exact tag used for the build and attach the verified ZIP to a draft GitHub Release for that tag.
+   Download the uploaded asset and compare its SHA-256 with the build output before publishing the draft.
+
+If an asset changes unexpectedly, stop distribution, verify the release tag and archive digest, remove the affected download, and notify anyone who may have installed it.
+If a build credential is exposed, revoke it at the issuer and review its recent use before clearing affected caches.
 
 ## Install
 
-1. Expand `Zzzap.zip`.
-2. Move `Zzzap.app` to `/Applications`.
-3. On first launch, right-click the app and choose **Open**.
-4. Confirm **Open** in the macOS prompt.
-
-If macOS still blocks the app, remove quarantine from this specific installed application:
-
-```bash
-xattr -dr com.apple.quarantine "/Applications/Zzzap.app"
-```
-
-Only run that command for an archive you built yourself or obtained from a source you trust.
+Download the signed `Zzzap.zip` from the official GitHub Release, expand it, move `Zzzap.app` to `/Applications`, and open it normally.
+If macOS blocks the app, stop and build from reviewed source or report the blocked download.
 
 ## Privacy and security
 
@@ -94,5 +86,5 @@ Zzzap has no accounts, analytics, network access, updater, or user-data collecti
 macOS remembers the **Open at Login** choice through its Service Management framework; Zzzap stores no separate preference.
 It uses one native macOS idle-sleep assertion while enabled and releases it when disabled or when the process exits.
 
-Because the direct-download package is not notarized, macOS cannot verify it through Apple's notarization service.
-Users who want the strongest provenance can inspect the source and build the app locally.
+Release builds use Hardened Runtime.
+App Sandbox remains off until the sleep assertion and launch-at-login flows pass live testing on macOS 13 and current macOS.
