@@ -9,7 +9,8 @@ It provides one explicit choice: prevent idle computer sleep for the current app
 It does not prevent display sleep, screen locking, lid-close sleep, explicit user-requested sleep, or protective system sleep caused by low battery or thermal conditions.
 
 The v1 product is named **Zzzap**, uses the bundle identifier `com.jmanuelrosa.Zzzap`, and supports macOS 13 and later on Apple Silicon and Intel.
-Binary releases use a universal ZIP signed with Developer ID and notarized by Apple, with no App Store submission.
+Stable binaries use a universal ZIP signed with Developer ID and notarized by Apple, with no App Store submission.
+An ad-hoc-signed ZIP may be published as a clearly labeled beta before Developer ID is available.
 
 ### User experience
 
@@ -45,8 +46,8 @@ The optional login-item registration is stored and enforced by macOS.
 - Service Management through `SMAppService.mainApp` for optional launch at login
 - IOKit power management through `IOPMAssertionCreateWithName`, `kIOPMAssertPreventUserIdleSystemSleep`, and `IOPMAssertionRelease`
 - Swift Testing for unit tests, with the test bundle targeting macOS 14 or later because Xcode 26's bundled Testing framework requires it
-- Local builds use ad-hoc signing; Release enables Hardened Runtime and App Sandbox remains off pending runtime compatibility checks
-- Distribution requires a Developer ID Application certificate and notarization on a trusted Mac; CI does not publish releases
+- Local builds and beta archives use ad-hoc signing; Release enables Hardened Runtime and App Sandbox remains off pending runtime compatibility checks
+- Stable distribution requires a Developer ID Application certificate and notarization on a trusted Mac; CI does not publish releases
 - No third-party packages or runtime services
 
 The deprecated `kIOPMAssertionTypeNoIdleSleep` alias must not be used.
@@ -86,7 +87,7 @@ Build the universal application for local use:
 ./Scripts/build.sh
 ```
 
-Follow the release procedure in `README.md` to package, verify, and publish the Developer ID signed app.
+Follow `README.md` to package and verify either an ad-hoc-signed beta or a Developer ID signed stable release.
 
 ## Project Structure
 
@@ -208,8 +209,9 @@ Repeat the login checks after an in-place upgrade with **Open at Login** enabled
 
 - The archive contains both `arm64` and `x86_64` executable slices.
 - The application icon is present in the packaged bundle.
-- The extracted app passes code signature, notarization ticket, and Gatekeeper checks.
-- A fresh download opens normally on the supported macOS test machines.
+- The extracted app passes code signature verification and the downloaded archive matches the build checksum.
+- A stable release passes notarization ticket and Gatekeeper checks and opens normally on the supported macOS test machines.
+- A beta is labeled unnotarized and documents any first-launch restriction on the supported macOS test machines.
 - VoiceOver announces the application name, current state, and primary command.
 - The application exposes no Dock icon or main window.
 
@@ -225,8 +227,9 @@ Repeat the login checks after an in-place upgrade with **Open at Login** enabled
 - Remain truthful on failure, never display active state before successful assertion creation, and never display inactive state before successful assertion release.
 - Keep all AppKit UI work on the main actor.
 - Use `SMAppService.mainApp` as the only source of truth for launch-at-login state.
-- Keep ad-hoc builds local and retain Hardened Runtime in distributed builds.
+- Distribute ad-hoc builds only as explicitly labeled betas and retain Hardened Runtime in all distributed builds.
 - Keep signing and notarization credentials off CI, and publish only verified release artifacts from a reviewed tag.
+- Leave quarantine intact in all distribution channels, including Homebrew.
 - Run format, lint, build, tests, system checks, and release validation before distribution.
 
 ### Ask first
@@ -263,10 +266,10 @@ Repeat the login checks after an in-place upgrade with **Open at Login** enabled
 - Unit tests cover wake-state transitions, login-item actions, duplicate-operation protection, failure, retry, shutdown, and presentation mapping.
 - Manual integration checks confirm assertion creation and release through `pmset -g assertions`.
 - Performance traces show no polling, repeating timers, recurring application work, network activity, recurring file writes, or sustained CPU use in either state.
-- The release is a universal Developer ID signed and notarized application with bundle identifier `com.jmanuelrosa.Zzzap`, packaged in `build/distribution/Zzzap.zip`.
-- Installation does not require overriding Gatekeeper.
+- The stable release is a universal Developer ID signed and notarized application with bundle identifier `com.jmanuelrosa.Zzzap`, packaged in `build/distribution/Zzzap.zip`.
+- A beta is an ad-hoc-signed universal app, packaged in `build/distribution/Zzzap-beta.zip`.
+- Stable installation does not require overriding Gatekeeper.
 
 ## Open Questions
 
-- Will the source repository be public at v1 release?
 - Has the **Zzzap** name been checked for trademark and distribution conflicts?
