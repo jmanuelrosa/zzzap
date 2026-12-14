@@ -113,8 +113,8 @@ else
   mkdir "$IMAGE_ROOT"
   ditto "$STAGED_APP" "$IMAGE_ROOT/Zzzap.app"
   ln -s /Applications "$IMAGE_ROOT/Applications"
-  hdiutil makehybrid -hfs -hfs-volume-name "Zzzap $VERSION" -o "$stage/uncompressed.dmg" "$IMAGE_ROOT"
-  hdiutil convert "$stage/uncompressed.dmg" -format UDZO -o "$stage/$IMAGE_NAME"
+  # Use a copy-backed image to avoid FinderInfo added by the hybrid builder.
+  hdiutil create -srcfolder "$IMAGE_ROOT" -fs APFS -format UDZO -volname "Zzzap $VERSION" "$stage/$IMAGE_NAME"
   hdiutil verify "$stage/$IMAGE_NAME"
   (cd "$stage" && shasum -a 256 "$ARCHIVE_NAME" "$IMAGE_NAME" > SHA256SUMS.txt)
 fi
