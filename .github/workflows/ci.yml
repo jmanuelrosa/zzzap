@@ -29,6 +29,8 @@ jobs:
           -destination 'platform=macOS'
           -derivedDataPath build/DerivedData
           test
+      - name: Test release versioning
+        run: python3 Scripts/test-next-release.py
       - name: Verify universal build
         run: ./Scripts/build.sh
 

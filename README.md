@@ -50,40 +50,38 @@ It is ad-hoc signed for local use only.
 
 ## Continuous integration
 
-Every pull request runs Swift formatting checks, the test suite, a universal build, and a full-history Gitleaks scan with a read-only token.
-The beta release workflow can create a draft but never publishes it.
+Every pull request runs Swift formatting checks, the test suites, a universal build, and a full-history Gitleaks scan with a read-only token.
 
 ## Release
 
-Keep signing and notarization credentials in the local Keychain, not in GitHub or the repository.
+### Automated 0.x releases
 
-### Beta without Developer ID
+In **Actions → Release**, run the workflow on `main`.
+The first release is `v0.1.0`.
+Later runs use the highest published regular release and the first-parent commits since its tag: a breaking Conventional Commit calls for a major release, `feat` bumps the minor version, and other changes bump the patch version.
+The workflow stops if there are no new commits or the next version requires the notarized path below.
 
-One-time setup: in GitHub **Settings → Environments**, create `beta-release`.
-Under **Deployment branches and tags**, select **Selected branches and tags** and allow only the `main` branch.
-Then set the environment variable `BETA_DRAFTS_ENABLED` to `true` in that environment.
+The workflow tests and builds with a read-only token, verifies the ZIP and DMG checksums in a separate job, and publishes a regular release at the exact build commit.
+It then opens a PR in `jmanuelrosa/homebrew-tap`; merge that PR to make the new cask version available.
+If the tap job fails after publication, correct its setup and rerun the failed job instead of publishing again.
 
-In **Actions → Release beta**, run the workflow on `main` with an unused beta tag, such as `v1.0.0-beta.2`.
-It tests and builds with a read-only token, verifies the ZIP and checksum in a separate job, then creates a draft prerelease at the exact build commit.
-Signed-in GitHub users can download the Actions artifact for one day even while the release is a draft.
-
-Download both files from the draft and run `shasum -a 256 -c Zzzap-beta.zip.sha256` beside the ZIP.
-Publish the draft manually after the smoke tests below.
-
-For a local build, run `./Scripts/build.sh --beta` from a fresh checkout of the reviewed commit with Gitleaks installed.
-It creates `build/distribution/Zzzap-beta.zip` and `build/distribution/Zzzap-beta.zip.sha256`.
-
-The beta is ad-hoc signed, not notarized, and may be blocked by Gatekeeper.
-Check first launch on macOS 13 and current macOS and report any restriction in the release notes.
+The builds are ad-hoc signed and unnotarized, so Gatekeeper may block first launch, including after Homebrew installation.
+Check the browser download on macOS 13 and current macOS with quarantine intact.
 Verify sleep prevention and launch at login as described in `docs/specs/zzzap.md`.
 
-After the public prerelease is available, a third-party cask in `jmanuelrosa/homebrew-tap` can use its ZIP URL and SHA-256.
-Test the cask on a clean Mac and leave quarantine intact.
-Homebrew checks the download against the cask checksum; it doesn't make the app trusted by Gatekeeper.
+#### One-time setup
+
+1. In GitHub **Settings → Environments**, create `release` and `homebrew-tap`. In each, set **Deployment branches and tags** to **Selected branches and tags** and allow only the `main` branch.
+2. In `release`, set the environment variable `RELEASES_ENABLED=true` to enable public releases.
+3. Install a dedicated GitHub App on `jmanuelrosa/homebrew-tap` only, with repository **Contents** and **Pull requests** set to **Read and write**. In the `homebrew-tap` environment in Zzzap, set the variable `TAP_APP_CLIENT_ID` and the secret `TAP_APP_PRIVATE_KEY`. The workflow uses a short-lived installation token and leaves the tap’s PR review rule in place.
+
+To package locally without publishing, run `./Scripts/build.sh --adhoc-release 0.1.0` with Gitleaks installed.
+The ZIP, DMG, and `SHA256SUMS.txt` are written to `build/distribution`.
 
 ### Notarized release
 
-Use this path when a Developer ID Application certificate is available.
+Version 1.0 and later require a Developer ID Application certificate and notarization.
+Keep signing and notarization credentials in the local Keychain, not in GitHub or the repository.
 
 1. Update the app version in Xcode and tag the reviewed commit after CI passes.
 2. Build from a fresh checkout of that tag with Gitleaks available.
@@ -104,8 +102,9 @@ If a build credential is exposed, revoke it at the issuer and review its recent 
 
 ## Install
 
-Download `Zzzap.zip` from the official GitHub Release, expand it, move `Zzzap.app` to `/Applications`, and open it normally.
-If you're trying a beta, use `Zzzap-beta.zip` and its matching checksum instead.
+Download the ZIP or DMG from the official GitHub release and move `Zzzap.app` to `/Applications`.
+When `SHA256SUMS.txt` is provided, use `shasum -a 256 -c SHA256SUMS.txt --ignore-missing` from the download directory to check the file you downloaded.
+Once the cask PR merges, you can also use `brew install --cask jmanuelrosa/tap/zzzap`.
 If macOS blocks the app, build from reviewed source or report the blocked download.
 
 ## Privacy and security

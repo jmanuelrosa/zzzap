@@ -9,10 +9,23 @@ readonly BUILT_APP="$DERIVED_DATA/Build/Products/Release/Zzzap.app"
 readonly DISTRIBUTION_DIRECTORY="$ROOT/build/distribution"
 readonly MODE="${1:-}"
 
-if [[ $# -gt 1 || ( -n "$MODE" && "$MODE" != --beta && "$MODE" != --release ) ]]; then
-  printf 'Usage: %s [--beta | --release]\n' "$0" >&2
+usage() {
+  printf 'Usage: %s [--adhoc-release 0.MINOR.PATCH | --release]\n' "$0" >&2
   exit 2
-fi
+}
+
+case "$MODE" in
+  --adhoc-release)
+    [[ $# -eq 2 && "$2" =~ ^0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || usage
+    readonly VERSION="$2"
+    set -- "MARKETING_VERSION=$VERSION"
+    ;;
+  ''|--release)
+    [[ $# -le 1 ]] || usage
+    set --
+    ;;
+  *) usage ;;
+esac
 
 if [[ -n "$MODE" ]] && ! command -v gitleaks >/dev/null; then
   printf 'Install Gitleaks before packaging with %s.\n' "$MODE" >&2
@@ -40,6 +53,7 @@ fi
   ARCHS='arm64 x86_64' \
   ONLY_ACTIVE_ARCH=NO \
   CODE_SIGN_IDENTITY=- \
+  "$@" \
   build
 
 architectures=$(lipo -archs "$BUILT_APP/Contents/MacOS/Zzzap")
@@ -51,12 +65,18 @@ codesign --verify --deep --strict "$BUILT_APP"
 printf '\nBuilt: %s\n' "$BUILT_APP"
 
 if [[ -z "$MODE" ]]; then
-  printf 'Local build only. Use --beta for an unnotarized archive or --release for a Developer ID signed and notarized archive.\n'
+  printf 'Local build only. Use --adhoc-release for an unnotarized release or --release for a Developer ID signed and notarized archive.\n'
   exit 0
 fi
 
-if [[ "$MODE" == --beta ]]; then
-  readonly ARCHIVE_NAME=Zzzap-beta.zip
+if [[ "$MODE" == --adhoc-release ]]; then
+  actual_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$BUILT_APP/Contents/Info.plist")
+  if [[ "$actual_version" != "$VERSION" ]]; then
+    printf 'Expected bundle version %s, found %s.\n' "$VERSION" "$actual_version" >&2
+    exit 1
+  fi
+  readonly ARCHIVE_NAME="Zzzap-$VERSION.zip"
+  readonly IMAGE_NAME="Zzzap-$VERSION.dmg"
 else
   readonly ARCHIVE_NAME=Zzzap.zip
 fi
@@ -89,13 +109,20 @@ if [[ "$MODE" == --release ]]; then
   xcrun stapler validate "$EXTRACTED_APP"
   syspolicy_check distribution "$EXTRACTED_APP"
 else
-  (cd "$stage" && shasum -a 256 "$ARCHIVE_NAME" > "$ARCHIVE_NAME.sha256")
+  readonly IMAGE_ROOT="$stage/image"
+  mkdir "$IMAGE_ROOT"
+  ditto "$STAGED_APP" "$IMAGE_ROOT/Zzzap.app"
+  ln -s /Applications "$IMAGE_ROOT/Applications"
+  hdiutil makehybrid -hfs -hfs-volume-name "Zzzap $VERSION" -o "$stage/uncompressed.dmg" "$IMAGE_ROOT"
+  hdiutil convert "$stage/uncompressed.dmg" -format UDZO -o "$stage/$IMAGE_NAME"
+  hdiutil verify "$stage/$IMAGE_NAME"
+  (cd "$stage" && shasum -a 256 "$ARCHIVE_NAME" "$IMAGE_NAME" > SHA256SUMS.txt)
 fi
 
 mkdir -p "$DISTRIBUTION_DIRECTORY"
-if [[ "$MODE" == --beta ]]; then
-  mv -f "$STAGED_ARCHIVE" "$STAGED_ARCHIVE.sha256" "$DISTRIBUTION_DIRECTORY/"
-  printf '\nBeta archive (ad-hoc signed, unnotarized): %s\nChecksum: %s\n' "$ARCHIVE" "$ARCHIVE.sha256"
+if [[ "$MODE" == --adhoc-release ]]; then
+  mv -f "$STAGED_ARCHIVE" "$stage/$IMAGE_NAME" "$stage/SHA256SUMS.txt" "$DISTRIBUTION_DIRECTORY/"
+  printf '\nRelease files (ad-hoc signed, unnotarized): %s\n' "$DISTRIBUTION_DIRECTORY"
 else
   mv -f "$STAGED_ARCHIVE" "$ARCHIVE"
   printf '\nArchive: %s\n' "$ARCHIVE"
