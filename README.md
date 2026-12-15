@@ -52,6 +52,26 @@ It is ad-hoc signed for local use only.
 
 Every pull request runs Swift formatting checks, the test suites, a universal build, and a full-history Gitleaks scan with a read-only token.
 
+## Landing page
+
+The static site in `site/` is published to https://jmanuelrosa.github.io/zzzap/.
+The workflow packages only this directory and the original app icon from `Artwork/`.
+
+To preview the published layout locally from the repository root (Fish):
+
+```fish
+set preview (mktemp -d)
+cp -R site "$preview/zzzap"
+cp Artwork/ZzzapIcon.svg "$preview/zzzap/"
+python3 -m http.server 8000 --bind 127.0.0.1 --directory "$preview"
+```
+
+Open http://127.0.0.1:8000/zzzap/.
+
+For the first deployment, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**.
+In **Settings → Environments**, restrict the `github-pages` environment to deployments from the `main` branch, then run **Actions → Pages** on `main`.
+After setup, changes to the site, icon, or Pages workflow on `main` deploy automatically.
+
 ## Release
 
 ### Automated 0.x releases
