@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Zzzap: Keep your Mac awake with a click</title>
+    <meta name="description" content="Zzzap is a native macOS menu bar app that keeps your Mac awake while a download or export finishes. Your screen can still turn off and lock.">
+    <meta name="theme-color" content="#FFF8E7">
+    <link rel="canonical" href="https://jmanuelrosa.github.io/zzzap/">
+    <link rel="icon" type="image/svg+xml" href="./ZzzapIcon.svg">
+    <link rel="stylesheet" href="./styles.css">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://jmanuelrosa.github.io/zzzap/">
+    <meta property="og:title" content="Zzzap: Keep your Mac awake with a click">
+    <meta property="og:description" content="A native macOS menu bar app to keep your Mac awake while a download or export finishes.">
+  </head>
+  <body>
+    <header class="masthead frame">
+      <span class="wordmark">Zzzap</span>
+      <a class="source-link" href="https://github.com/jmanuelrosa/zzzap">Source on GitHub</a>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="headline">
+        <div class="hero-copy">
+          <h1 id="headline">Keep your Mac awake with a click.</h1>
+          <p class="lede">Let a download or export finish while you step away. Zzzap lives in your Mac’s menu bar. Your screen can still turn off and lock.</p>
+          <div class="download">
+            <div class="download-action">
+              <a class="release-link" href="https://github.com/jmanuelrosa/zzzap/releases/latest">Get Zzzap on GitHub</a>
+              <p class="requirement">macOS 13 or later</p>
+            </div>
+            <p class="release-note">0.x builds are unnotarized. Gatekeeper may block first launch.</p>
+          </div>
+        </div>
+        <div class="hero-art">
+          <img class="app-icon" src="./ZzzapIcon.svg" width="1024" height="1024" alt="Zzzap’s app icon: a smiling orange mug with curls of steam" fetchpriority="high">
+        </div>
+      </section>
+
+      <div class="details frame">
+        <section class="menu-guide" aria-labelledby="menu-heading">
+          <h2 id="menu-heading">In your menu bar</h2>
+          <p>Zzzap starts with the outlined mug. Click the mug in your Mac’s menu bar to switch states.</p>
+          <dl class="state-key">
+            <div class="state-row">
+              <dt>
+                <svg class="mug" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3.5 5.5h13v9.25a4.75 4.75 0 0 1-4.75 4.75h-3.5a4.75 4.75 0 0 1-4.75-4.75Z"/>
+                  <path d="M16.5 7.5h1.75a3 3 0 0 1 0 6H16.5"/>
+                </svg>
+                Outlined mug
+              </dt>
+              <dd>Your Mac can sleep.</dd>
+            </div>
+            <div class="state-row">
+              <dt>
+                <svg class="mug" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                  <path fill="currentColor" d="M3.5 5.5h13v9.25a4.75 4.75 0 0 1-4.75 4.75h-3.5a4.75 4.75 0 0 1-4.75-4.75Z"/>
+                  <path d="M16.5 7.5h1.75a3 3 0 0 1 0 6H16.5"/>
+                </svg>
+                Filled mug
+              </dt>
+              <dd>Zzzap keeps your Mac awake.</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="install-guide" aria-labelledby="install-heading">
+          <h2 id="install-heading">Install Zzzap</h2>
+          <p>Download the ZIP or DMG from the GitHub release. Open it and move <strong>Zzzap.app</strong> to <strong>Applications</strong>.</p>
+          <p>If Gatekeeper blocks launch, you can <a href="https://github.com/jmanuelrosa/zzzap#build-a-local-copy">build from source</a>.</p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
