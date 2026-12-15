@@ -142,6 +142,20 @@ jobs:
             "${args[@]}" \
             --notes 'This build is ad-hoc signed and not notarized. macOS may block first launch, including after Homebrew installation. Verify the download with SHA256SUMS.txt.'
 
+  # GITHUB_TOKEN publication does not trigger the Pages workflow's release event.
+  refresh-pages:
+    name: Queue a Pages refresh after publication
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Run Pages on the release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+
   homebrew:
     name: Open Homebrew cask PR
     needs: [build, publish]

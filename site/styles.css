@@ -282,6 +282,35 @@ a:active {
   block-size: var(--space-5);
 }
 
+.site-footer {
+  border-block-start: var(--stroke) solid var(--rule);
+  font-size: var(--type-note);
+}
+
+.footer-content {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding-block: var(--space-4);
+}
+
+.footer-release {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--tap-size);
+}
+
+.release-version {
+  font-family: ui-monospace, monospace;
+}
+
+.release-version:empty {
+  display: none;
+}
+
 @media (min-width: 56rem) {
   .masthead {
     padding-block: var(--space-5);
