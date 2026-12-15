@@ -56,6 +56,8 @@ Every pull request runs Swift formatting checks, the test suites, a universal bu
 
 The static site in `site/` is published to https://jmanuelrosa.github.io/zzzap/.
 The workflow packages only this directory and the original app icon from `Artwork/`.
+It inserts the latest stable GitHub release version into the footer and redeploys after a stable release is published.
+The local preview shows the release link without a version.
 
 To preview the published layout locally from the repository root (Fish):
 
