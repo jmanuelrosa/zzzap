@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "harnesses": [
+    "claude",
+    "pi"
+  ],
+  "skills": [
+    "ai-seo",
+    "astro",
+    "ci-cd-and-automation",
+    "copywriting",
+    "cro",
+    "emil-design-eng",
+    "expo-brownfield",
+    "expo-data-fetching",
+    "expo-design-system",
+    "expo-dev-client",
+    "expo-dom",
+    "expo-native-ui",
+    "expo-router",
+    "expo-upgrade",
+    "expo-web-to-native",
+    "frontend-design",
+    "node",
+    "owasp",
+    "seo-audit",
+    "swift-concurrency",
+    "swift-testing-expert",
+    "swiftui-expert-skill",
+    "tailwind-design-system",
+    "vite"
+  ],
+  "agents": [],
+  "bundles": [
+    "cloud",
+    "design",
+    "desktop",
+    "dx",
+    "frontend",
+    "qa",
+    "security",
+    "seo"
+  ]
+}
